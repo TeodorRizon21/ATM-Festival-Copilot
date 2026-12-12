@@ -56,7 +56,7 @@ export type Friendship = { requester: string; addressee: string; status: 'pendin
 export type Priority = 'must' | 'nice';
 export type Pick = { user_id: string; set_id: string; priority: Priority };
 
-export type Location = { user_id: string; x: number; y: number; updated_at: string };
+export type Location = { user_id: string; x: number; y: number; updated_at: string; gps_at?: string | null; accuracy?: number | null };
 
 export type OrderItem = MenuItem & { qty: number };
 export type OrderStatus = 'placed' | 'preparing' | 'ready' | 'picked_up';

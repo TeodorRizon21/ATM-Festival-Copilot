@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFestival, friendLists, unreadCount } from '@/store/festival';
 import { C, F } from '@/lib/theme';
+import { LiveLocation } from '@/components/LiveLocation';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[] = [
@@ -19,6 +20,8 @@ export default function TabsLayout() {
   const unread = useFestival((s) => unreadCount(s.messages, s.reads, s.meId, s.users.find((u) => u.id === s.meId)?.squad_id));
   const badge = requests + unread;
   return (
+    <>
+    <LiveLocation />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -41,5 +44,6 @@ export default function TabsLayout() {
         />
       ))}
     </Tabs>
+    </>
   );
 }

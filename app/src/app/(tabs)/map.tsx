@@ -8,6 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { FestivalMap, LANDMARK_KEY, MAP_H, MAP_W } from '@/components/FestivalMap';
 import { Body, Button, Card, Display, Header, Label, LiveDot, Pill, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
+import { useLocation } from '@/store/location';
+import { useGpsStatus } from '@/components/LiveLocation';
 import { useNow } from '@/lib/hooks';
 import { bestStop } from '@/lib/planner';
 import { computeStatus, level, walkMin } from '@/lib/crowd';
@@ -39,6 +41,8 @@ export default function LiveScreen() {
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
         <ZoomMap me={me} selected={sel} onPoi={(p) => { Haptics.selectionAsync(); setSel(p); }} />
+
+        <GpsLine selected={sel} />
 
         {sel && <PoiCard poi={sel} from={me} />}
 
@@ -200,6 +204,32 @@ function ZoomMap({ me, selected, onPoi }: { me: { x: number; y: number }; select
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** GPS status, plus re-pinning: select the spot you're standing at, then "I'm here". */
+function GpsLine({ selected }: { selected: Poi | null }) {
+  const gps = useGpsStatus();
+  const { fix, placeMeAt } = useLocation();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
+      <LiveDot color={gps.live ? C.accent : C.faint} />
+      <Text style={{ flex: 1, color: C.dim, fontSize: 12 }}>
+        {gps.live && !selected ? `${gps.text}. Wrong spot? Tap where you are.` : gps.text}
+      </Text>
+      {fix && selected && (
+        <Pill
+          small
+          text={`I'm at ${selected.name}`}
+          color={C.accent}
+          filled
+          onPress={() => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            placeMeAt(selected.x, selected.y);
+          }}
+        />
+      )}
     </View>
   );
 }
