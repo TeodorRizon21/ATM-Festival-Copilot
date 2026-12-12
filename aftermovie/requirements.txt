@@ -1,0 +1,8 @@
+# Versions tested on MacBook Pro M1 (Python 3.10), 12 Dec 2026. Also needs ffmpeg with zscale + drawtext
+# (Mac: brew install ffmpeg-full; Windows: a "full" build from gyan.dev, then set AFTERMOVIE_FFMPEG / AFTERMOVIE_FFPROBE).
+librosa==0.11.0
+soundfile==0.14.0
+numpy==1.26.4
+scipy==1.15.3
+opencv-python-headless==4.11.0.86
+anthropic==2.20.0

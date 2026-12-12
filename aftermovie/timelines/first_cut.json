@@ -1,0 +1,39 @@
+{
+  "_note": "Hand-picked from the contact sheets to prove render.py; the Hype template, 64 beats. director.py will write these later.",
+  "track": "sub_clair-no-copyright-music-620331",
+  "segments": [
+    {"slot": "hook",      "clip": "IMG_4861.MOV", "in": 2.5,  "beats": 4, "text": "SUMMER '26"},
+
+    {"slot": "setting",   "clip": "IMG_4939.MOV", "in": 0.8,  "beats": 4},
+    {"slot": "setting",   "clip": "IMG_4830.MOV", "in": 0.5,  "beats": 4},
+    {"slot": "setting",   "clip": "IMG_4865.MOV", "in": 0.3,  "beats": 4},
+
+    {"slot": "build",     "clip": "IMG_1990.MOV", "in": 0.9,  "beats": 2},
+    {"slot": "build",     "clip": "IMG_4840.MOV", "in": 1.5,  "beats": 2},
+    {"slot": "build",     "clip": "IMG_4910.MOV", "in": 4.9,  "beats": 2},
+    {"slot": "build",     "clip": "IMG_4849.MOV", "in": 10.4, "beats": 2},
+
+    {"slot": "drop_hit",  "clip": "IMG_4830.MOV", "in": 14.8, "beats": 2, "fx": "flash"},
+
+    {"slot": "drop_fast", "clip": "IMG_4861.MOV", "in": 6.0,  "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_4849.MOV", "in": 14.2, "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_1990.MOV", "in": 1.8,  "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_4853.MOV", "in": 2.2,  "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_4865.MOV", "in": 17.4, "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_4851.MOV", "in": 11.4, "beats": 1},
+    {"slot": "drop_fast", "clip": "fcebb457-ac5a-4abb-9d4a-2892511ded7e.MP4", "in": 6.6, "beats": 1},
+    {"slot": "drop_fast", "clip": "IMG_4824.MOV", "in": 7.8,  "beats": 1},
+
+    {"slot": "drop_tail", "clip": "IMG_4894.MOV", "in": 5.0,  "beats": 2},
+    {"slot": "drop_tail", "clip": "IMG_4916.MOV", "in": 18.4, "beats": 2},
+    {"slot": "drop_tail", "clip": "IMG_4918.MOV", "in": 2.4,  "beats": 2},
+
+    {"slot": "breather",  "clip": "IMG_4941.MOV", "in": 44.6, "beats": 4, "speed": 0.5},
+    {"slot": "breather",  "clip": "IMG_4910.MOV", "in": 1.8,  "beats": 4, "speed": 0.5},
+    {"slot": "breather",  "clip": "IMG_4856.MOV", "in": 3.0,  "beats": 4, "speed": 0.5},
+
+    {"slot": "group",     "clip": "IMG_4894.MOV", "in": 0.4,  "beats": 4, "text": "THE SQUAD"},
+    {"slot": "last",      "clip": "IMG_4946.MOV", "in": 4.6,  "beats": 4, "fx": "fade_out"}
+  ],
+  "end_card": {"beats": 4, "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+}

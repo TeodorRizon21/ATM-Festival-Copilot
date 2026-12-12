@@ -2,6 +2,11 @@
 node_modules/
 *.mp4
 *.mov
+*.MP4
+*.MOV
+*.mp3
+*.m4a
+*.wav
 aftermovie/out/
 aftermovie/clips/
 .env
