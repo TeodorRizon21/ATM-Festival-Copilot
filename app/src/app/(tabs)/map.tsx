@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
-import { FestivalMap } from '@/components/FestivalMap';
-import { Body, Button, Card, Display, Label, LiveBadge, LiveDot, Pill, Shard, Title } from '@/components/ui';
+import { FestivalMap, LANDMARK_KEY, MAP_H, MAP_W } from '@/components/FestivalMap';
+import { Body, Button, Card, Display, Header, Label, LiveDot, Pill, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { useNow } from '@/lib/hooks';
 import { bestStop } from '@/lib/planner';
@@ -28,21 +29,10 @@ export default function LiveScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
-        <Shard color={C.ai} size={110} style={{ top: -20, right: -20 }} />
-        <LiveBadge text={`Live crowd · ${fmt(now)}`} />
-        <Title size={56} accent={C.accent}>Live map</Title>
+        <Shard color={C.ai} size={90} style={{ top: -20, right: -20 }} />
+        <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
-        <View style={{ borderRadius: 26, overflow: 'hidden', alignItems: 'center' }}>
-          <FestivalMap onPoi={(p) => { Haptics.selectionAsync(); setSel(p); }} selected={sel?.id} />
-        </View>
-        <View style={{ flexDirection: 'row', gap: S.lg, justifyContent: 'center' }}>
-          {(['low', 'mid', 'high'] as const).map((l) => (
-            <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <LiveDot color={C[l]} />
-              <Label>{l === 'low' ? '< 5 min' : l === 'mid' ? '5–12 min' : '12+ min'}</Label>
-            </View>
-          ))}
-        </View>
+        <ZoomMap me={me} selected={sel} onPoi={(p) => { Haptics.selectionAsync(); setSel(p); }} />
 
         {sel && <PoiCard poi={sel} from={me} />}
 
@@ -128,5 +118,82 @@ function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
         <Body dim>Squad meeting point · {Math.round(walkMin(from, poi))} min walk</Body>
       )}
     </Card>
+  );
+}
+
+const FILTERS: { key: string; label: string; types?: Poi['type'][] }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'bar', label: '🍺 Bars', types: ['bar', 'meet'] },
+  { key: 'toilet', label: 'WC', types: ['toilet', 'meet'] },
+  { key: 'food', label: '🍔 Food', types: ['food', 'meet'] },
+];
+const ZOOMS = [1, 1.7, 2.6];
+
+/** Pannable, zoomable map in a fixed frame, with filters, zoom buttons and a legend. */
+function ZoomMap({ me, selected, onPoi }: { me: { x: number; y: number }; selected: Poi | null; onPoi: (p: Poi) => void }) {
+  const { width } = useWindowDimensions();
+  const frameW = width - S.lg * 2;
+  const frameH = Math.min(520, frameW * 1.25);
+  const [zoom, setZoom] = useState(1);
+  const [filter, setFilter] = useState('all');
+  const h = useRef<any>(null);
+  const v = useRef<any>(null);
+  const mapW = frameW * ZOOMS[zoom];
+  const mapH = (mapW * MAP_H) / MAP_W;
+
+  // keep "me" (or the selected spot) in view when zooming
+  useEffect(() => {
+    const target = selected ?? me;
+    const x = (target.x / MAP_W) * mapW - frameW / 2;
+    const y = (target.y / MAP_H) * mapH - frameH / 2;
+    h.current?.scrollTo({ x: Math.max(0, x), animated: true });
+    v.current?.scrollTo({ y: Math.max(0, y), animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom]);
+
+  return (
+    <View style={{ gap: S.sm }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+        {FILTERS.map((f) => (
+          <Pill key={f.key} text={f.label} filled={filter === f.key} onPress={() => setFilter(f.key)} />
+        ))}
+      </ScrollView>
+      <View style={{ height: frameH, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: C.border, backgroundColor: '#0A0C0A' }}>
+        <ScrollView ref={h} horizontal nestedScrollEnabled bounces={false} showsHorizontalScrollIndicator={false}>
+          <ScrollView ref={v} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={{ width: mapW }}>
+            <FestivalMap width={mapW} onPoi={onPoi} selected={selected?.id} types={FILTERS.find((f) => f.key === filter)?.types} />
+          </ScrollView>
+        </ScrollView>
+        <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
+          {[{ icon: 'add' as const, d: 1 }, { icon: 'remove' as const, d: -1 }].map(({ icon, d }) => (
+            <Pressable
+              key={icon}
+              onPress={() => setZoom((z) => Math.max(0, Math.min(ZOOMS.length - 1, z + d)))}
+              style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.borderHi, alignItems: 'center', justifyContent: 'center' })}>
+              <Ionicons name={icon} size={20} color={C.text} />
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
+          <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Tap + to zoom · drag to move' : `${ZOOMS[zoom]}× · drag to move`}</Label>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, rowGap: 6, justifyContent: 'center' }}>
+        {(['low', 'mid', 'high'] as const).map((l) => (
+          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <LiveDot color={C[l]} />
+            <Label>{l === 'low' ? '< 5 min' : l === 'mid' ? '5–12 min' : '12+ min'}</Label>
+          </View>
+        ))}
+        {LANDMARK_KEY.map((k) => (
+          <View key={k.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: k.color, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 9, fontWeight: '900', color: k.label === '+' ? '#fff' : C.bg }}>{k.label}</Text>
+            </View>
+            <Label>{k.text}</Label>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
