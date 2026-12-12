@@ -10,6 +10,7 @@ import { Body, Button, Card, Display, Header, Label, LiveDot, Pill, Shard } from
 import { useFestival } from '@/store/festival';
 import { useLocation } from '@/store/location';
 import { useGpsStatus } from '@/components/LiveLocation';
+import { QueueSourceBadge } from '@/components/QueueSourceBadge';
 import { useNow } from '@/lib/hooks';
 import { bestStop } from '@/lib/planner';
 import { computeStatus, level, walkMin } from '@/lib/crowd';
@@ -53,9 +54,10 @@ export default function LiveScreen() {
           const soon = status[poi.id]?.predicted_15 ?? 0;
           return (
             <Card key={type} onPress={() => setSel(poi)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ gap: 2 }}>
+              <View style={{ gap: 2, flexShrink: 1 }}>
                 <Label>{TYPE_LABEL[type]}</Label>
                 <Display size={24}>{poi.name}</Display>
+                <QueueSourceBadge poiId={poi.id} />
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Display size={28} color={C[level(nowW)]}>{Math.round(nowW)}′</Display>
@@ -98,7 +100,10 @@ function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
 
   return (
     <Card glow={poi.type === 'meet' ? C.squad : C[level(now)]} style={{ gap: S.sm }}>
-      <Label>{TYPE_LABEL[poi.type]}</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
+        <Label>{TYPE_LABEL[poi.type]}</Label>
+        <QueueSourceBadge poiId={poi.id} />
+      </View>
       <Display size={32}>{poi.name}</Display>
       {poi.type !== 'meet' ? (
         <>
