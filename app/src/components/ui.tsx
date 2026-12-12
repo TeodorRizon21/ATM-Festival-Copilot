@@ -1,6 +1,8 @@
 // Design-system primitives: condensed uppercase display type, bold uppercase labels, pill chips.
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Polygon } from 'react-native-svg';
 import { C, F, R, S } from '@/lib/theme';
 
@@ -13,7 +15,7 @@ export function Title({ children, accent, size = 44, style }: { children: string
   const words = children.split(' ');
   const last = words.pop();
   return (
-    <Text style={[styles.title, { fontSize: size, lineHeight: size * 1.05 }, style]}>
+    <Text style={[styles.title, { fontSize: size, lineHeight: Math.round(size * 1.22), paddingTop: 2 }, style]}>
       {words.length ? words.join(' ') + ' ' : ''}
       <Text style={accent ? { color: accent } : undefined}>{last}</Text>
     </Text>
@@ -21,7 +23,7 @@ export function Title({ children, accent, size = 44, style }: { children: string
 }
 
 export function Display({ children, size = 26, color = C.text, style }: { children: ReactNode; size?: number; color?: string; style?: TextStyle }) {
-  return <Text style={[styles.display, { fontSize: size, lineHeight: size * 1.1, color }, style]}>{children}</Text>;
+  return <Text style={[styles.display, { fontSize: size, lineHeight: Math.round(size * 1.25), color }, style]}>{children}</Text>;
 }
 
 export function Label({ children, style, color }: { children: ReactNode; style?: TextStyle; color?: string }) {
@@ -107,7 +109,7 @@ export function Shard({ color = C.ai, size = 90, style, flip }: { color?: string
 export function CountBlock({ value, unit }: { value: string; unit: string }) {
   return (
     <View style={{ alignItems: 'center', backgroundColor: C.surface, borderRadius: R.sm, borderWidth: 1, borderColor: C.border, paddingVertical: 8, minWidth: 62 }}>
-      <Text style={[styles.display, { fontSize: 34, lineHeight: 38, color: C.text }]}>{value}</Text>
+      <Text style={[styles.display, { fontSize: 34, lineHeight: 44, color: C.text }]}>{value}</Text>
       <Text style={[styles.label, { fontSize: 9 }]}>{unit}</Text>
     </View>
   );
@@ -122,7 +124,7 @@ export function Avatar({ name, color, size = 28, ring = C.bg }: { name: string; 
 }
 
 const styles = StyleSheet.create({
-  title: { color: C.text, fontFamily: F.display, textTransform: 'uppercase', letterSpacing: 0.3 },
+  title: { color: C.text, fontFamily: F.display, textTransform: 'uppercase', letterSpacing: 0.3, includeFontPadding: false },
   display: { fontFamily: F.display, textTransform: 'uppercase', letterSpacing: 0.3 },
   label: { color: C.dim, fontSize: 11, fontFamily: F.black, letterSpacing: 1.1, textTransform: 'uppercase' },
   body: { color: C.text, fontSize: 15, lineHeight: 21, fontFamily: F.body },
@@ -132,3 +134,70 @@ const styles = StyleSheet.create({
   button: { borderRadius: R.pill, paddingVertical: 16, alignItems: 'center' },
   buttonText: { fontSize: 15, fontFamily: F.black, textTransform: 'uppercase', letterSpacing: 1 },
 });
+
+/** Labeled text input in the festival style. */
+export function Field({ label, error, ...props }: TextInputProps & { label: string; error?: string | null }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Label>{label}</Label>
+      <TextInput
+        placeholderTextColor={C.faint}
+        autoCorrect={false}
+        {...props}
+        style={[
+          { backgroundColor: C.card, borderWidth: 1, borderColor: error ? C.high : C.borderHi, borderRadius: R.sm, paddingHorizontal: 14, paddingVertical: 13, color: C.text, fontFamily: F.medium, fontSize: 16 },
+          props.style,
+        ]}
+      />
+      {error ? <Text style={{ color: C.high, fontFamily: F.medium, fontSize: 13 }}>{error}</Text> : null}
+    </View>
+  );
+}
+
+/** Screen header: optional back arrow, label, big title. Sits under the safe area. */
+export function Header({ label, title, accent = C.accent, back, right }: { label?: string; title: string; accent?: string; back?: boolean; right?: ReactNode }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {back && (
+            <Pressable onPress={() => router.back()} hitSlop={12} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="chevron-back" size={20} color={C.text} />
+            </Pressable>
+          )}
+          {label ? <Label color={accent}>{label}</Label> : null}
+        </View>
+        {right}
+      </View>
+      <Title size={46} accent={accent}>{title}</Title>
+    </View>
+  );
+}
+
+/** Tappable list row with icon, title, subtitle and chevron. */
+export function Row({ icon, title, sub, onPress, color = C.text, right }: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; sub?: string; onPress?: () => void; color?: string; right?: ReactNode }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: pressed ? C.cardHi : C.card }]}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={19} color={color} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 15 }}>{title}</Text>
+        {sub ? <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 13 }} numberOfLines={2}>{sub}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={C.faint} /> : null)}
+    </Pressable>
+  );
+}
+
+/** Group of rows inside one rounded card, hairline between rows. */
+export function RowGroup({ children }: { children: ReactNode }) {
+  const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return (
+    <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.border }}>
+      {kids.map((k, i) => (
+        <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.border } : undefined}>{k}</View>
+      ))}
+    </View>
+  );
+}

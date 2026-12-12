@@ -1,40 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
-import { Avatar, Body, Card, CountBlock, Display, Label, LiveBadge, Pill, Shard, Title } from '@/components/ui';
+import { Avatar, Body, Card, Display, Header, Label, Pill, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
-import { useNow, usePlan, useSquad } from '@/lib/hooks';
-import { explainPlan, planDigest, type PlanExplanation } from '@/lib/ai';
+import { useNow, usePlan } from '@/lib/hooks';
 import { fmt, fmtRange, setEnd, setStart } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import { level } from '@/lib/crowd';
 import type { Plan, PlanItem } from '@/lib/planner';
 import type { Priority } from '@/lib/types';
 
-export default function PlanScreen() {
-  const [tab, setTab] = useState<'plan' | 'lineup'>('plan');
+export default function LineupScreen() {
+  const [tab, setTab] = useState<'plan' | 'lineup'>('lineup');
   const now = useNow();
-  const squad = useSquad();
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <View style={{ paddingHorizontal: S.lg, paddingTop: S.sm, gap: S.sm }}>
-        <Shard color={C.accent} size={120} style={{ top: -20, right: -20 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <LiveBadge text={`Live · ${fmt(now)}`} />
-          <View style={{ flexDirection: 'row', marginRight: 70 }}>
-            {squad.map((u, i) => (
-              <View key={u.id} style={{ marginLeft: i ? -9 : 0 }}>
-                <Avatar name={u.name} color={u.avatar_color} />
-              </View>
-            ))}
-          </View>
-        </View>
-        <Title size={56} accent={C.accent}>Your night</Title>
-        <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.xs }}>
-          <Pill text="Squad plan" filled={tab === 'plan'} onPress={() => setTab('plan')} />
-          <Pill text="Line-up" filled={tab === 'lineup'} onPress={() => setTab('lineup')} />
+      <View style={{ paddingHorizontal: S.lg, paddingTop: S.sm, gap: S.md, paddingBottom: S.sm }}>
+        <Header label={`Live · ${fmt(now)}`} title="Line-up" />
+        <View style={{ flexDirection: 'row', gap: S.sm }}>
+          <Pill text="All sets" filled={tab === 'lineup'} onPress={() => setTab('lineup')} />
+          <Pill text="My plan" filled={tab === 'plan'} onPress={() => setTab('plan')} />
         </View>
       </View>
       {tab === 'plan' ? <SquadPlan /> : <Lineup />}
@@ -47,73 +34,19 @@ export default function PlanScreen() {
 function SquadPlan() {
   const plan = usePlan();
   const now = useNow();
-  const { meId, users, sets, stages, pois, status } = useFestival();
-  const [ai, setAi] = useState<PlanExplanation | null>(null);
-  const [loading, setLoading] = useState(false);
-  const lastKey = useRef('');
+  const { meId, sets } = useFestival();
 
   const delayNote = useMemo(() => {
     const d = sets.filter((s) => s.delay_min > 0 && setEnd(s) > now);
     return d.length ? d.map((s) => `${s.artist} +${s.delay_min} min`).join(' · ') : undefined;
   }, [sets, now]);
 
-  // Ask Claude to explain the plan whenever it materially changes (debounced).
-  useEffect(() => {
-    if (!plan) return;
-    const digest = planDigest(plan, { users, sets, stages, pois, status }, now, delayNote);
-    const key = JSON.stringify([digest.members, digest.group_events, digest.change]);
-    if (key === lastKey.current) return;
-    lastKey.current = key;
-    const t = setTimeout(async () => {
-      setLoading(true);
-      const res = await explainPlan(digest);
-      setLoading(false);
-      if (res) {
-        setAi(res);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    }, 800);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, delayNote]);
-
   if (!plan || !meId) return <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />;
   const mine = plan.items[meId] ?? [];
-  const myName = users.find((u) => u.id === meId)?.name;
-  const myLine = ai?.per_member.find((p) => p.name === myName)?.line;
-  const next = mine.find((it) => it.kind === 'set' && it.end > now);
-
   return (
     <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
-      {next && <NextUp item={next} now={now} />}
-
-      {/* AI copilot card */}
-      <Card glow={C.ai} style={{ gap: S.sm, backgroundColor: '#140A16' }}>
-        <Shard color={C.ai} size={70} style={{ top: -1, right: -1 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Label color={C.ai}>✦ AI copilot</Label>
-          {loading && <ActivityIndicator size="small" color={C.ai} />}
-        </View>
-        {ai ? (
-          <>
-            <Display size={28} style={{ marginRight: 50 }}>{ai.headline}</Display>
-            <Body>{ai.summary}</Body>
-            {myLine && (
-              <View style={{ borderLeftWidth: 3, borderLeftColor: C.ai, paddingLeft: 10 }}>
-                <Body style={{ fontFamily: F.medium }}>{myLine}</Body>
-              </View>
-            )}
-            {ai.tips.map((t) => (
-              <Body key={t} dim style={{ fontSize: 14 }}>→ {t}</Body>
-            ))}
-            <Label style={{ fontSize: 9, color: C.faint }}>{ai.ai ? 'Generated with AI' : 'Offline briefing'}</Label>
-          </>
-        ) : (
-          <Body dim>{loading ? 'Building your squad briefing…' : 'Pick sets in the Line-up tab and your plan appears here.'}</Body>
-        )}
-        {delayNote && <Pill text={`⚠ ${delayNote}`} color={C.mid} small />}
-      </Card>
-
+      {delayNote && <Pill text={`⚠ Delays: ${delayNote}`} color={C.mid} small />}
+      <Body dim style={{ fontSize: 13 }}>Built from your squad's picks. Changes live when anyone picks a set or a stage runs late.</Body>
       <Label style={{ marginTop: S.sm }}>Timeline</Label>
       {mine.length === 0 && <Body dim>Nothing left tonight.</Body>}
       <View style={{ gap: S.sm }}>
@@ -122,41 +55,6 @@ function SquadPlan() {
         ))}
       </View>
     </ScrollView>
-  );
-}
-
-function NextUp({ item, now }: { item: PlanItem; now: number }) {
-  const { sets, stages } = useFestival();
-  const set = sets.find((s) => s.id === item.setId);
-  const stage = stages.find((s) => s.id === item.stageId);
-  if (!set || !stage) return null;
-  const live = now >= item.start;
-  const mins = Math.max(0, item.start - now);
-  const progress = live ? Math.min(1, (now - item.start) / Math.max(1, item.end - item.start)) : 0;
-  return (
-    <View style={{ borderRadius: R.lg, backgroundColor: stage.color, padding: 2 }}>
-      <View style={{ borderRadius: R.lg - 2, backgroundColor: C.surface, padding: S.lg, gap: S.sm, overflow: 'hidden' }}>
-        <Shard color={stage.color} size={110} style={{ bottom: -1, right: -1 }} />
-        <Label color={stage.color}>{live ? '● Now playing for you' : 'Next up'}</Label>
-        <Display size={40} style={{ marginRight: 60 }}>{set.artist}</Display>
-        <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
-          <Pill text={stage.name} color={stage.color} small />
-          <Pill text={fmtRange(item.start, item.end)} color={C.text} small />
-          {item.priority && <Pill text={item.priority} color={item.priority === 'must' ? C.must : C.nice} small filled />}
-        </View>
-        {live ? (
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: C.border, marginTop: 6 }}>
-            <View style={{ height: 6, borderRadius: 3, width: `${progress * 100}%`, backgroundColor: stage.color }} />
-          </View>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 4 }}>
-            <CountBlock value={String(Math.floor(mins / 60)).padStart(2, '0')} unit="hours" />
-            <CountBlock value={String(Math.round(mins % 60)).padStart(2, '0')} unit="min" />
-            {item.walkMin ? <CountBlock value={String(item.walkMin)} unit="min walk" /> : null}
-          </View>
-        )}
-      </View>
-    </View>
   );
 }
 
@@ -275,7 +173,6 @@ function Lineup() {
                 setPick(s.id, cycle(mine));
               }}
               style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.md }}>
-              <Shard color={stage?.color} size={36} style={{ bottom: -1, left: -1 }} flip />
               <View style={{ width: 84 }}>
                 <Display size={20}>{fmt(setStart(s))}</Display>
                 <Label style={{ fontSize: 9 }}>to {fmt(setEnd(s))}</Label>

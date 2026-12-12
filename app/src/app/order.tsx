@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
-import { Body, Button, Card, Display, Label, Pill, Shard, Title } from '@/components/ui';
+import { Body, Button, Card, Display, Label, Pill, Shard, Title , Header } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { useNow, usePlan } from '@/lib/hooks';
 import { level } from '@/lib/crowd';
@@ -76,8 +76,7 @@ export default function OrderScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: items.length ? 230 : 100 }}>
         <Shard color={C.gold} size={110} style={{ top: -20, right: -20 }} />
-        <Label color={C.gold}>Skip the queue</Label>
-        <Title size={56} accent={C.accent}>Order ahead</Title>
+        <Header back label="Skip the queue" title="Order ahead" accent={C.gold} />
 
         {myOrders.length > 0 && (
           <View style={{ gap: S.sm }}>

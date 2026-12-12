@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap } from '@/components/FestivalMap';
-import { Body, Card, Label, LiveDot, Pill, Title } from '@/components/ui';
+import { Body, Card, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { supabase } from '@/lib/supabase';
 import { level } from '@/lib/crowd';
@@ -57,7 +57,7 @@ export default function OrganizerScreen() {
           <LiveDot color={clock.running ? C.accent : C.dim} />
           <Label style={{ color: clock.running ? C.accent : C.dim }}>Organizer · {clock.running ? 'live' : 'paused'}</Label>
         </View>
-        <Title>Festival control</Title>
+        <Header back title="Festival control" />
 
         {/* clock */}
         <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

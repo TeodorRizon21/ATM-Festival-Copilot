@@ -33,8 +33,18 @@ export function FestivalMap({ onPoi, selected, heightRatio = 1 }: { onPoi?: (p: 
       </Defs>
       <Rect x={0} y={0} width={W} height={H} rx={40} fill="#0A0B0A" stroke="#FFFFFF24" strokeWidth={3} />
       {/* beach / water strip and main paths */}
-      <Path d="M0 1260 Q 250 1220 500 1260 T 1000 1250 L1000 1400 L0 1400 Z" fill="#0B1A26" />
-      <Path d="M500 1330 L500 540 M500 540 L180 900 M500 540 L820 760 M500 540 L500 180 M420 1050 L640 1100" stroke="#1B1E1B" strokeWidth={26} strokeLinecap="round" fill="none" />
+      {/* zones: camping, entrance, beach, sea (visual only) */}
+      <Rect x={30} y={30} width={250} height={170} rx={22} fill="#101410" stroke="#FFFFFF14" strokeWidth={2} strokeDasharray="10 8" />
+      <SvgText x={155} y={125} fill="#FFFFFF55" fontSize={30} fontFamily="Anton_400Regular" textAnchor="middle">CAMPING</SvgText>
+      <Rect x={820} y={40} width={150} height={70} rx={35} fill="#101410" stroke={C.accent} strokeOpacity={0.5} strokeWidth={3} />
+      <SvgText x={895} y={86} fill={C.accent} fontSize={26} fontFamily="Anton_400Regular" textAnchor="middle">ENTRANCE</SvgText>
+      <Path d="M0 1130 Q 260 1090 500 1135 T 1000 1120 L1000 1400 L0 1400 Z" fill="#1A1710" />
+      <Path d="M0 1250 Q 250 1215 500 1255 T 1000 1245 L1000 1400 L0 1400 Z" fill="#0B1C2A" />
+      <Path d="M60 1300 q 30 -14 60 0 t 60 0 M360 1330 q 30 -14 60 0 t 60 0 M700 1305 q 30 -14 60 0 t 60 0" stroke="#2A5B7A" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <SvgText x={180} y={1375} fill="#4D86A8" fontSize={30} fontFamily="Anton_400Regular">SEA</SvgText>
+      <SvgText x={60} y={1185} fill="#FFFFFF40" fontSize={26} fontFamily="Anton_400Regular">BEACH</SvgText>
+      <Path d="M850 1150 L850 1330" stroke="#3A2F1E" strokeWidth={22} strokeLinecap="round" />
+      <Path d="M500 1180 L500 540 M500 540 L895 110 M500 540 L180 900 M500 540 L820 760 M500 540 L500 180 M420 1050 L640 1100" stroke="#1B1E1B" strokeWidth={26} strokeLinecap="round" fill="none" />
 
       {stages.map((s) => {
         const playing = sets.find((x) => x.stage_id === s.id && setStart(x) <= now && setEnd(x) > now);

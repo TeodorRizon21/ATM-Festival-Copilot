@@ -5,7 +5,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
-import { Avatar, Body, Button, Card, Display, Label, Pill, Shard, Title } from '@/components/ui';
+import { Avatar, Body, Button, Card, Display, Label, Pill, Shard, Title , Header } from '@/components/ui';
 import { pointsBalance, useFestival } from '@/store/festival';
 import { useSquad } from '@/lib/hooks';
 import { C, F, R, S } from '@/lib/theme';
@@ -45,8 +45,7 @@ export default function RewardsScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
         <Shard color={C.gold} size={120} style={{ top: -20, right: -20 }} />
-        <Label color={C.gold}>Buddy points</Label>
-        <Title size={56} accent={C.gold}>Rewards</Title>
+        <Header back label="Buddy points" title="Rewards" accent={C.gold} />
 
         {/* balance */}
         <View style={{ borderRadius: R.lg, backgroundColor: C.gold, padding: 2 }}>
