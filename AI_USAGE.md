@@ -63,6 +63,9 @@ The app no longer shows "Generated with AI" labels (team decision, 13 Dec); ever
 | New opening animation: stage lights, pin drop with sunrise, wordmark slide, equalizer while loading (`app/src/components/AnimatedSplash.tsx`) | Code written by Claude Code |
 | Organizer screen rebuilt: needs-attention list with ready alerts, Crowd / Stages / Alerts tabs, folded demo tools; Sponsor mode entry; narrower tab bar (`app/src/app/(tabs)/organizer.tsx`, `me.tsx`, `sponsors.tsx`, `_layout.tsx`) | Code written by Claude Code |
 | 3-minute pitch: speech, demo script and slide deck with animated app screenshots; statistics found by web search, sources listed (`PITCH.md`, slides hosted as a Claude artifact) | Written by Claude Code |
+| Pitch demo clips: six silent phone videos (taps, scrolls, highlights) made by a Python + ffmpeg script from the team's real phone screenshots, played in the demo slides; speech updated to match (`PITCH.md`, slides hosted as a Claude artifact) | Written and rendered by Claude Code |
+| New planet-pin logo: the team's design redrawn as vector (pin, planet, ring in front and behind) in the brand SVGs, app icon, adaptive icon, splash image, `Brand.tsx`, and the opening animation (planet pops in, ring swings open) (`app/assets/brand/*`, `components/Brand.tsx`, `components/AnimatedSplash.tsx`) | Written by Claude Code from the team's logo image |
+| Offline pitch files: one self-contained HTML deck (fonts, logo, clips embedded, animations, notes) and a PowerPoint with the clips embedded to autoplay (`pitch/`) | Built by Claude Code with Python scripts |
 
 ## Datasets
 
