@@ -4,10 +4,10 @@ Slides: https://claude.ai/artifact/BPmTVr1ZPCywxML4QZy3Ym (each slide's speaker 
 
 Offline copies to present or upload, in `pitch/`:
 - `Festival-Buddy-pitch.html`: everything in one file (fonts, logo, clips). Open it in Chrome or Edge. Arrows, space or click to move, F for full screen, N shows the speaker notes. Entrance animations and the demo clips play.
-- `Festival-Buddy-pitch.pptx`: each slide as a picture, the six demo clips embedded, starting by themselves and looping, notes included. No entrance animations in this one.
-About 420 words of speech, which takes about 3:00 at a calm pace. Rehearse with a timer at least twice.
+- `Festival-Buddy-pitch.pptx`: each slide as a picture, the seven demo clips embedded, starting by themselves and looping, notes included. No entrance animations in this one.
+About 450 words of speech, which takes about 3:00 at a calm pace. Rehearse with a timer at least twice.
 
-The demo is part of the slides: six slides each play a short silent clip of the real app (made from phone screenshots), looping while you talk over it. No live phone needed, so nothing can break on stage.
+The demo is part of the slides: seven slides each play a short silent clip of the real app (made from phone screenshots), looping while you talk over it. No live phone needed, so nothing can break on stage.
 
 ## Before you go on stage
 
@@ -28,31 +28,34 @@ And it’s not a small problem. Romania’s two biggest festivals alone drew clo
 **0:40–0:55 What we bring**
 So we built Festival Buddy, a festival copilot for your whole squad. It plans the night with you, gets you out of the lines, and keeps your group together even when the network drops. And it’s built to live inside each festival’s own app, under the festival’s brand. Let me show you.
 
-**0:55–1:10 Demo 1: Know the night** (clip: Home → Line-up → My plan)
+**0:55–1:08 Demo 1: Know the night** (clip: Home → Line-up → My plan)
 This is Home. Who’s on stage now, my food that’s ready, and where my friends are. In the line-up, the squad’s plan builds itself from everyone’s picks. The main stage runs forty minutes late, so the plan moved with it.
 
-**1:10–1:25 Demo 2: Skip every line** (clip: Map → Order → prepaid drink)
+**1:08–1:20 Demo 2: Skip every line** (clip: Map → Order → prepaid drink)
 The map shows every bar, stall and toilet with its queue, and ranks the best one right now. Drinks: I prepay and get a code. Paying is the slow part at a bar, so I’m served faster.
 
-**1:25–1:35 Demo 3: Food on a pickup slot** (clip: Home → Vendor hands over)
+**1:20–1:30 Demo 3: Food on a pickup slot** (clip: Home → Vendor hands over)
 Food has a pickup slot. When it’s ready, Home tells me. At the stall, staff type my code and hand it over. That’s the vendor screen.
 
-**1:35–1:50 Demo 4: No signal** (clip: Squad chat goes offline)
+**1:30–1:42 Demo 4: No signal** (clip: Squad chat goes offline)
 At a festival the network dies. Our squad chat keeps working: the message waits on my phone and sends itself as soon as there’s signal.
 
-**1:50–2:03 Demo 5: Control room** (clip: Organizer → alert in the chat)
+**1:42–1:54 Demo 5: Control room** (clip: Organizer → alert in the chat)
 For the organizer, a control room: queues, delays and what needs attention right now. One tap, and the alert lands in every squad’s chat.
 
-**2:03–2:15 Demo 6: Brands pay for real visits** (clip: Rewards → Booth screen)
+**1:54–2:05 Demo 6: Brands pay for real visits** (clip: Rewards → Booth screen)
 Brand booths give points, checked with a code that changes every few seconds, so a visit is real. Quiet booths pay double, which spreads the crowd.
 
-**2:15–2:22 For festival-goers**
+**2:05–2:20 Demo 7: Your night, TikTok-ready** (clip: Relive → Share)
+And when the night ends, everyone in the squad films a few clips. The AI watches them, picks the best moments and cuts a vertical aftermovie to the beat, ready for TikTok and Reels, with the festival’s name on it. One tap to share, and that’s free marketing for the festival.
+
+**2:20–2:25 For festival-goers**
 For festival-goers that means less time in lines, never losing your squad, and a plan that builds itself.
 
-**2:22–2:45 How the festival earns more**
-Festival Buddy goes inside the festival’s own app, so the money stays with the festival. Food and drinks sell more, because prepaid drinks and pickup slots serve more people in the same hours; the industry reports fifteen to thirty percent more spend per head once payment goes cashless. Sponsors get a new product to buy: booth visits they pay for only when they’re real. The control room catches problems before they cost money. And squads leave with an aftermovie that carries the festival’s name, which brings them back next year. The festival licenses the module per edition.
+**2:25–2:48 How the festival earns more**
+Festival Buddy goes inside the festival’s own app, so the money stays with the festival. Food and drinks sell more, because prepaid drinks and pickup slots serve more people in the same hours; the industry reports fifteen to thirty percent more spend per head once payment goes cashless. Sponsors get a new product to buy: booth visits they pay for only when they’re real. And squads leave with an aftermovie that carries the festival’s name, which brings them back next year. The festival licenses the module per edition.
 
-**2:45–3:00 Close**
+**2:48–3:00 Close**
 Festival Buddy: less time in lines, more time with your squad, and more revenue for the festival. Thank you.
 
 ## Likely judge questions (short answers)
