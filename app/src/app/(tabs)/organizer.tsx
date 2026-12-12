@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 
 import { FestivalMap } from '@/components/FestivalMap';
 import { QueueSourceBadge } from '@/components/QueueSourceBadge';
@@ -114,6 +115,15 @@ export default function OrganizerScreen() {
               <Pill small text="Alert" color={C.ai} onPress={() => draftAlert(i.alert)} />
             </View>
           ))}
+        </Card>
+
+        <Card onPress={() => { Haptics.selectionAsync(); router.push('/replay'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+          <Ionicons name="play-circle" size={30} color={C.accent} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: C.text, fontFamily: F.black, fontSize: 15 }}>Replay the rush</Text>
+            <Body dim style={{ fontSize: 12 }}>Tonight's biggest rush, with and without Festival Buddy</Body>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={C.faint} />
         </Card>
 
         <Segments
