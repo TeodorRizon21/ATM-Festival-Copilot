@@ -27,6 +27,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 - State: one zustand store `app/src/store/festival.ts` (loads everything once, then live via Supabase Realtime `postgres_changes`). Smaller separate stores are fine (`store/location.ts`).
 - Backend: Supabase (project ref `hllehmnrqprhoruwbagp`): Postgres, Auth (email/password, email confirmation off), Realtime, Edge Functions (`supabase/functions/*`, Claude model `claude-opus-5-5`). RLS is permissive for the demo (`demo_all_*` policies); say "production: scope to the squad" in comments.
 - Maps: `components/FestivalMap.tsx`, SVG via react-native-svg, units 1000 × 1400 ≈ metres, north up, y grows south.
+- 3D map: an AI-painted picture (`assets/map/festival-3d.jpg`, 1280 × 720) with the live layer on top in `components/FestivalMapArt.tsx`; `artPt(x, y, z)` puts a map point on the picture. If you move stages or spots, the picture no longer matches: re-render `FestivalMap3D layer="guide"`, regenerate the art and refit `ART_M` from landmarks.
 - Time: festival minutes after 18:00 (`lib/time.ts`, `fmt(min)`). Festival clock in table `festival_clock`.
 - Identity: real accounts only (`users.id = auth uid`). The old fictional demo squad (Ana, Mihai, Ioana, Radu, ids `00000000-0000-0000-0000-…`, code `BUDDY1`) is still in the database for the organizer simulator, but the store hides it (`isDemo` in `store/festival.ts`) and there is no demo login. Don't seed new fake people; bars, food and the line-up stay as they are.
 
