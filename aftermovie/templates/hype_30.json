@@ -15,6 +15,6 @@
     {"id": "breather", "beats": 4, "repeat": 3, "want": ["calm", "faces"], "speed": 0.5},
     {"id": "group", "beats": 4, "want": ["faces"], "pick": "best_group", "text": "THE SQUAD"},
     {"id": "last", "beats": 4, "want": ["wide", "late"], "fx": "fade_out"},
-    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY"}
   ]
 }

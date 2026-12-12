@@ -1,8 +1,8 @@
 // Relive: the squad's aftermovie. Film or add clips (they upload to the `clips` bucket and the render laptop pre-analyses
 // them), then "Make our aftermovie" asks the worker (aftermovie/worker.py) for a beat-synced cut; Claude tags the clips
 // only on that tap. Progress and the finished video arrive live (Realtime on clips, aftermovie_jobs, aftermovies).
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Share, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -54,6 +54,8 @@ export default function ReliveScreen() {
   const [clips, setClips] = useState<Clip[]>([]);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null); // null = the newest aftermovie
+  const scroll = useRef<ScrollViewInstance>(null);
 
   // Clips and the latest render request for this squad, then live updates from the worker.
   useEffect(() => {
@@ -78,7 +80,10 @@ export default function ReliveScreen() {
         const row = p.new as Job;
         if (!row?.id) return;
         setJob((cur) => (!cur || cur.id === row.id || row.created_at >= cur.created_at ? row : cur));
-        if (row.status === 'done') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (row.status === 'done') {
+          setSelectedId(null); // jump to the new one; older ones stay in the list below
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
       })
       .subscribe();
     return () => {
@@ -91,9 +96,13 @@ export default function ReliveScreen() {
     () => aftermovies.filter((a) => a.squad_id === squadId).sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [aftermovies, squadId],
   );
+  const shown = movies.find((m) => m.id === selectedId) ?? movies[0];
+  // Numbered in upload order (oldest = #1), so the numbers don't shift when a new one arrives.
+  const movieNo = useMemo(() => new Map([...movies].reverse().map((m, i) => [m.id, i + 1])), [movies]);
+  const clipNo = useMemo(() => new Map([...clips].reverse().map((c, i) => [c.id, i + 1])), [clips]);
   const ready = clips.filter((c) => c.status === 'ready').length;
   const working = job?.status === 'queued' || job?.status === 'working';
-  const latestStats = job?.status === 'done' && job.aftermovie_id === movies[0]?.id ? job.stats : null;
+  const latestStats = job?.status === 'done' && job.aftermovie_id === shown?.id ? job.stats : null;
 
   async function addClips(source: 'camera' | 'library') {
     if (!squadId || !meId) return;
@@ -146,18 +155,44 @@ export default function ReliveScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: S.xl * 2 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: S.xl * 2 }}>
         <Header back label="Squad aftermovie" title="Relive" accent={C.ai} />
 
         {working || job?.status === 'failed' ? <JobCard job={job!} onRetry={make} /> : null}
 
-        {movies[0] ? (
-          <MovieCard key={movies[0].id} movie={movies[0]} stats={latestStats} />
+        {shown ? (
+          <MovieCard key={shown.id} movie={shown} title={`Aftermovie #${movieNo.get(shown.id)}`} stats={latestStats} />
         ) : (
           <Card>
             <Body dim>No aftermovie yet. Add a few clips of the night, then let the AI cut them to the beat.</Body>
           </Card>
         )}
+
+        {movies.length > 1 ? (
+          <View style={{ gap: S.sm }}>
+            <Label>All aftermovies</Label>
+            <RowGroup>
+              {movies.map((m) => (
+                <Row
+                  key={m.id}
+                  icon={m.id === shown?.id ? 'play-circle' : 'film-outline'}
+                  color={m.id === shown?.id ? C.ai : C.text}
+                  title={`Aftermovie #${movieNo.get(m.id)}${m.id === movies[0].id ? ' · newest' : ''}`}
+                  sub={new Date(m.created_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+                  onPress={
+                    m.id === shown?.id
+                      ? undefined
+                      : () => {
+                          Haptics.selectionAsync();
+                          setSelectedId(m.id);
+                          scroll.current?.scrollTo({ y: 0, animated: true });
+                        }
+                  }
+                />
+              ))}
+            </RowGroup>
+          </View>
+        ) : null}
 
         <View style={{ gap: S.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -179,8 +214,12 @@ export default function ReliveScreen() {
                   key={c.id}
                   icon="videocam-outline"
                   color={STATUS[c.status].color}
-                  title={c.user_id === meId ? 'Your clip' : users.find((u) => u.id === c.user_id)?.name ?? 'Squad clip'}
-                  sub={`${STATUS[c.status].text}${c.duration ? ` · ${Math.round(c.duration)} s` : ''}`}
+                  title={`Video #${clipNo.get(c.id)}`}
+                  sub={[
+                    STATUS[c.status].text,
+                    c.duration ? `${Math.round(c.duration)} s` : null,
+                    c.user_id === meId ? null : users.find((u) => u.id === c.user_id)?.name,
+                  ].filter(Boolean).join(' · ')}
                   right={c.status === 'uploading' || c.status === 'analyzing' ? <ActivityIndicator color={STATUS[c.status].color} /> : undefined}
                 />
               ))}
@@ -257,7 +296,7 @@ function JobCard({ job, onRetry }: { job: Job; onRetry: () => void }) {
   );
 }
 
-function MovieCard({ movie, stats }: { movie: Aftermovie; stats: Job['stats'] }) {
+function MovieCard({ movie, title, stats }: { movie: Aftermovie; title: string; stats: Job['stats'] }) {
   const url = publicUrl('aftermovies', movie.storage_path);
   const player = useVideoPlayer(url, (p) => {
     p.loop = true;
@@ -267,7 +306,7 @@ function MovieCard({ movie, stats }: { movie: Aftermovie; stats: Job['stats'] })
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Pill text="Generated with AI" color={C.ai} small />
         <Text style={{ color: C.faint, fontFamily: F.medium, fontSize: 12 }}>
-          {new Date(movie.created_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+          {title} · {new Date(movie.created_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
         </Text>
       </View>
       <View style={{ borderRadius: R.md, overflow: 'hidden', backgroundColor: C.surface, alignSelf: 'center', width: '82%', aspectRatio: 9 / 16 }}>

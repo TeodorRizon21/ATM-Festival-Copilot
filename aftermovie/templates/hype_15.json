@@ -13,6 +13,6 @@
     {"id": "drop_fast", "beats": 1, "repeat": 6, "want": ["energy", "motion", "faces", "pyro"]},
     {"id": "drop_tail", "beats": 2, "repeat": 2, "want": ["faces", "energy"]},
     {"id": "group", "beats": 4, "want": ["faces"], "pick": "best_group", "text": "THE SQUAD"},
-    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY"}
   ]
 }
