@@ -1,11 +1,11 @@
 // A voucher you show at the brand's booth. Staff type the code to mark it used; the card flips to "Used" live.
 import { Text, View } from 'react-native';
 
-import { Body, Card, Display, Label } from '@/components/ui';
+import { Body, Card, Display, Label, Pill } from '@/components/ui';
 import { C, F, R, S } from '@/lib/theme';
 import type { Activation, Reward, Voucher } from '@/lib/types';
 
-export function VoucherCard({ voucher, reward, booth }: { voucher: Voucher; reward?: Reward; booth?: Activation }) {
+export function VoucherCard({ voucher, reward, booth, onMap }: { voucher: Voucher; reward?: Reward; booth?: Activation; onMap?: () => void }) {
   const used = voucher.status === 'used';
   const usedAt = used && voucher.used_at ? new Date(voucher.used_at) : null;
   return (
@@ -24,6 +24,7 @@ export function VoucherCard({ voucher, reward, booth }: { voucher: Voucher; rewa
           ? `Picked up${usedAt ? ` at ${usedAt.getHours().toString().padStart(2, '0')}:${usedAt.getMinutes().toString().padStart(2, '0')}` : ''} · enjoy`
           : `${reward?.sponsor ?? ''} · staff type the code to hand it over`}
       </Body>
+      {!used && booth && onMap && <Pill small text={`Where is ${booth.name}?`} color={C.accent} onPress={onMap} />}
     </Card>
   );
 }
