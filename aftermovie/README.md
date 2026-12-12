@@ -9,6 +9,7 @@ tag.py     contact sheets  -> out/tags/<clip>.json    Claude tags + scores every
 analyze.py clips folder    -> out/clips.json          per-clip signals every 0.25 s (sharpness, light, shake, motion, pyro, faces, loudness) + time of day; cached
 director.py clips.json + template + beat map -> timelines/auto_<song>.json   fills each slot with the best moment (deterministic, `why` per pick)
 render.py  timeline.json   -> out/<timeline>.mp4      1080x1920, 30 fps, H.264 10 Mbit/s + AAC, cuts on the beat grid
+                                                      titles/end card from textfx.py (app fonts + colours, pop-in animation)
 ```
 
 The director blends Claude's per-frame scores (highlight, energy, faces, pyro, wide) into its own signals near each tagged frame; untagged clips use the signals alone.

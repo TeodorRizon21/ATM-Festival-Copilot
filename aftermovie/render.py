@@ -10,7 +10,7 @@ Timeline format (beats, not seconds; the track's beat map turns them into frames
   "segments": [
     {"clip": "IMG_4849.MOV", "in": 12.0, "beats": 4,     # source second where the shot starts
      "speed": 1.0, "layout": "auto",                     # auto = scale if vertical, blurfill if horizontal
-     "fx": "flash" | "fade_out" | null, "text": "SUMMER '26"}
+     "fx": "flash" | "fade_out" | null, "text": "SUMMER '26", "accent": "'26"}   # accent: green word (default: last)
   ],
   "end_card": {"beats": 4, "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
 }
@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from common import ASSETS, CLIPS_DIR, FFMPEG, MUSIC_DIR, FPS, H, HERE, OUT, W, encoder_args, probe, run, to_sdr
+from textfx import end_card_graph, title_overlay
 
 GRADE = "eq=contrast=1.06:saturation=1.18:gamma=0.98"  # one look for every clip; swap for lut3d=assets/look.cube
 
@@ -33,17 +34,6 @@ def frame_grid(track: dict, total_beats: int) -> list[int]:
         raise SystemExit(f"Timeline is {total_beats} beats, the track window only has {len(beats) - 1}")
     t0 = beats[0]
     return [round((t - t0) * FPS) for t in beats[: total_beats + 1]]
-
-
-def text_filter(seg_dir: Path, idx: int, text: str, frames: int) -> str:
-    """Big Anton text in the safe zone (upper-middle, clear of the TikTok/IG buttons), fading in over 4 frames."""
-    tf = seg_dir / f"{idx:02d}.txt"
-    tf.write_text(text.upper(), encoding="utf-8")
-    rel = tf.relative_to(HERE).as_posix()
-    hold = max(frames / FPS - 0.15, 0.2)
-    return (f"drawtext=fontfile=assets/Anton-Regular.ttf:textfile={rel}:fontsize=150:fontcolor=white:"
-            f"x=(w-text_w)/2:y=h*0.36:shadowcolor=black@0.55:shadowx=0:shadowy=8:"
-            f"alpha='if(lt(t,0.13),t/0.13,if(gt(t,{hold:.3f}),max(0,1-(t-{hold:.3f})/0.15),1))'")
 
 
 def segment_cmd(seg: dict, idx: int, frames: int, seg_dir: Path, enc: list[str]) -> tuple[list[str], str]:
@@ -78,35 +68,28 @@ def segment_cmd(seg: dict, idx: int, frames: int, seg_dir: Path, enc: list[str])
         post.append("fade=t=in:st=0:d=0.2:color=white")
     if fx == "fade_out":
         post.append(f"fade=t=out:st={max(frames / FPS - 0.6, 0):.3f}:d=0.6")
-    if seg.get("text"):
-        post.append(text_filter(seg_dir, idx, seg["text"], frames))
     # Clone the last frame if the source runs out, so every segment has exactly `frames` frames.
     post.append("tpad=stop_mode=clone:stop_duration=1,format=yuv420p")
-    graph = body + ";[v0]" + ",".join(post) + "[v]"
+    extra = []
+    if seg.get("text"):  # animated title in the app's look (textfx.py), drawn over the graded shot
+        extra, title = title_overlay(seg_dir, idx, seg["text"], seg.get("accent"), frames, first_input=1)
+        graph = body + ";[v0]" + ",".join(post) + "[vb];" + title + ";[vt]format=yuv420p[v]"
+    else:
+        graph = body + ";[v0]" + ",".join(post) + "[v]"
 
     dst = seg_dir / f"{idx:02d}.mp4"
-    cmd = [FFMPEG, "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{need + 0.5:.3f}", "-i", str(clip),
+    cmd = [FFMPEG, "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{need + 0.5:.3f}", "-i", str(clip), *extra,
            "-filter_complex", graph, "-map", "[v]", "-an", "-frames:v", str(frames), *enc, str(dst)]
     return cmd, warn
 
 
 def end_card_cmd(card: dict, idx: int, frames: int, seg_dir: Path, enc: list[str]) -> list[str]:
-    """Black card, small logo, hashtag, and an honest 'Edited by AI' line. Short so it doesn't feel like an ad."""
-    dur = frames / FPS
-    title = seg_dir / "end_title.txt"
-    title.write_text(card.get("title", "#FESTIVALBUDDY"), encoding="utf-8")
-    line = seg_dir / "end_line.txt"
-    line.write_text(card.get("line", "Edited by AI"), encoding="utf-8")
-    graph = (f"color=c=0x050505:s={W}x{H}:r={FPS}:d={dur:.3f}[bg];"
-             f"[0:v]scale=520:-1[logo];[bg][logo]overlay=(W-w)/2:H*0.30[c];"
-             f"[c]drawtext=fontfile=assets/Anton-Regular.ttf:textfile={title.relative_to(HERE).as_posix()}:fontsize=96:"
-             f"fontcolor=0x39FF88:x=(w-text_w)/2:y=h*0.62,"
-             f"drawtext=fontfile=assets/Inter-Bold.ttf:textfile={line.relative_to(HERE).as_posix()}:fontsize=40:"
-             f"fontcolor=white@0.7:x=(w-text_w)/2:y=h*0.62+140,"
-             f"fade=t=in:st=0:d=0.25,format=yuv420p[v]")
+    """Black card: logo pops in, hashtag slides up, 'Edited by AI'. Short so it doesn't feel like an ad."""
+    inputs, graph = end_card_graph(seg_dir, card.get("title", "#FESTIVALBUDDY"), card.get("line", "Edited by AI"),
+                                   frames, W, H, ASSETS / "logo-stacked.png")
     dst = seg_dir / f"{idx:02d}.mp4"
-    return [FFMPEG, "-v", "error", "-y", "-loop", "1", "-i", str(ASSETS / "logo-stacked.png"),
-            "-filter_complex", graph, "-map", "[v]", "-an", "-frames:v", str(frames), *enc, str(dst)]
+    return [FFMPEG, "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[v]", "-an",
+            "-frames:v", str(frames), *enc, str(dst)]
 
 
 def main():
