@@ -1,7 +1,7 @@
 // Custom festival site map (not Google Maps). Original, fictional layout: coastline + beach, a lake with an
 // island stage, main-stage arena, woods, camping, two gates. Stages glow, POIs are colored by live queue.
 // Map units ~ metres (1000 x 1400). Landmarks below are decoration only; POIs and stages come from the DB.
-import { memo, type ReactNode } from 'react';
+import { memo } from 'react';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { useFestival } from '@/store/festival';
@@ -10,7 +10,7 @@ import { level } from '@/lib/crowd';
 import { sourceTag, useWallClock } from '@/lib/queueSource';
 import { setEnd, setStart } from '@/lib/time';
 import { C, F } from '@/lib/theme';
-import type { Poi } from '@/lib/types';
+import type { Poi, Zone } from '@/lib/types';
 
 export const MAP_W = 1000;
 export const MAP_H = 1400;
@@ -25,17 +25,20 @@ const rnd = (i: number) => {
   const x = Math.sin(i * 12.9898) * 43758.5453;
   return x - Math.floor(x);
 };
-const TREES = Array.from({ length: 70 }, (_, i) => ({
+export const TREES = Array.from({ length: 70 }, (_, i) => ({
   x: 40 + rnd(i) * 300,
   y: 900 + rnd(i + 99) * 380,
   r: 14 + rnd(i + 7) * 14,
 })).filter(
   (t) =>
     Math.hypot(t.x - 170, t.y - 1080) > 120 &&
-    Math.hypot(t.x - 300, t.y - 1120) > 60 &&
-    Math.hypot(t.x - 230, t.y - 1220) > 60 &&
-    Math.hypot(t.x - 110, t.y - 960) > 50,
+    Math.hypot(t.x - 310, t.y - 1085) > 60 &&
+    Math.hypot(t.x - 110, t.y - 960) > 50 &&
+    !(t.x > 130 && t.x < 350 && t.y > 1160 && t.y < 1300) && // forest food court
+    !(t.x > 310 && t.y > 1115 && t.y < 1225), // Volta brand area
 );
+export const TREE_FILL = '#0F1A10';
+export const TREE_EDGE = '#16261A';
 const TENTS = Array.from({ length: 24 }, (_, i) => ({ x: 55 + (i % 6) * 32, y: 220 + Math.floor(i / 6) * 50 + (i % 2) * 10 }));
 
 type Props = {
@@ -47,12 +50,12 @@ type Props = {
   types?: Poi['type'][];
   /** Draw first aid, water, info and other landmarks. */
   landmarks?: boolean;
-  /** Extra SVG in map units, drawn above the POIs and below the squad (e.g. brand booths). */
-  overlay?: ReactNode;
+  onZone?: (z: Zone) => void;
+  selectedZone?: string | null;
 };
 
-export function FestivalMap({ width, onPoi, selected, types, landmarks = true, overlay }: Props) {
-  const { stages, pois, status, sets, locations } = useFestival();
+export function FestivalMap({ width, onPoi, selected, types, landmarks = true, onZone, selectedZone }: Props) {
+  const { stages, pois, zones, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
   const wall = useWallClock(); // drops the "LIVE CAM" tag when the camera goes quiet
@@ -71,6 +74,9 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
       </Defs>
 
       <Terrain />
+      {zones.map((z) => (
+        <ZoneGround key={z.id} zone={z} selected={selectedZone === z.id} onPress={onZone} />
+      ))}
       {landmarks && <Landmarks />}
 
       {stages.map((s) => {
@@ -125,8 +131,6 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
         );
       })}
 
-      {overlay}
-
       {squad.map((u) => {
         const loc = locations[u.id];
         if (!loc) return null;
@@ -143,8 +147,8 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
   );
 }
 
-/** Ground, water, beach, woods, roads, zones. Static, so memoized. */
-const Terrain = memo(function Terrain() {
+/** Ground, water, beach, woods, roads, zones. Static, so memoized. Also the ground of the 3D map. */
+export const Terrain = memo(function Terrain({ trees = true }: { trees?: boolean }) {
   return (
     <G>
       <Rect x={0} y={0} width={MAP_W} height={MAP_H} rx={40} fill="#0A0C0A" />
@@ -170,10 +174,8 @@ const Terrain = memo(function Terrain() {
       <Path d="M150 640 q 12 -7 24 0 t 24 0 M380 780 q 12 -7 24 0 t 24 0" stroke="#2A5B7A" strokeWidth={4} fill="none" strokeLinecap="round" />
       <SvgText x={180} y={800} fill="#4D86A8" fontSize={24} fontFamily="Anton_400Regular" textAnchor="middle">LAKE</SvgText>
 
-      {/* woods */}
-      {TREES.map((t, i) => (
-        <Circle key={i} cx={t.x} cy={t.y} r={t.r} fill="#0F1A10" stroke="#16261A" strokeWidth={2} />
-      ))}
+      {/* woods (the 3D map draws standing trees instead) */}
+      {trees && TREES.map((t, i) => <Circle key={i} cx={t.x} cy={t.y} r={t.r} fill={TREE_FILL} stroke={TREE_EDGE} strokeWidth={2} />)}
       <SvgText x={90} y={1300} fill="#FFFFFF33" fontSize={24} fontFamily="Anton_400Regular">WOODS</SvgText>
 
       {/* camping */}
@@ -231,16 +233,34 @@ const Landmarks = memo(function Landmarks() {
       <Circle cx={600} cy={1180} r={46} fill="none" stroke={C.pink} strokeWidth={4} opacity={0.8} />
       {[0, 45, 90, 135].map(spoke)}
       <SvgText x={600} y={1250} fontSize={16} fontFamily="Inter_800ExtraBold" fill={C.pink} textAnchor="middle">FERRIS WHEEL</SvgText>
-      {badge(370, 500, '+', '#FF453A', '#FFFFFF')}
-      {badge(690, 1000, '+', '#FF453A', '#FFFFFF')}
-      {badge(400, 120, 'i', '#BCE7FF')}
-      {badge(545, 640, '💧', '#0A1E2E')}
-      {badge(330, 980, '💧', '#0A1E2E')}
-      {badge(600, 900, '⚡', '#FFC94D')}
-      {badge(60, 60, 'P', '#BCE7FF')}
+      {BADGES.map((b) => badge(b.x, b.y, b.label, b.fill, b.ink))}
     </G>
   );
 });
+
+/** Small landmark signs, shared with the 3D map. */
+export const BADGES: { x: number; y: number; label: string; fill: string; ink?: string }[] = [
+  { x: 370, y: 500, label: '+', fill: '#FF453A', ink: '#FFFFFF' },
+  { x: 690, y: 1000, label: '+', fill: '#FF453A', ink: '#FFFFFF' },
+  { x: 400, y: 120, label: 'i', fill: '#BCE7FF' },
+  { x: 560, y: 705, label: '💧', fill: '#0A1E2E' },
+  { x: 330, y: 980, label: '💧', fill: '#0A1E2E' },
+  { x: 650, y: 900, label: '⚡', fill: '#FFC94D' },
+  { x: 60, y: 60, label: 'P', fill: '#BCE7FF' },
+];
+
+/** Food courts and brand areas: a tinted footprint with the name painted on the ground. Shared with the 3D map. */
+export function ZoneGround({ zone, selected, onPress }: { zone: Zone; selected?: boolean; onPress?: (z: Zone) => void }) {
+  const { x, y, w, h, color } = zone;
+  return (
+    <G onPress={onPress ? () => onPress(zone) : undefined}>
+      <Rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={16} fill={color} fillOpacity={selected ? 0.22 : 0.09} stroke={color} strokeOpacity={selected ? 0.9 : 0.5} strokeWidth={selected ? 5 : 3} strokeDasharray={zone.kind === 'brand' ? undefined : '10 8'} />
+      <SvgText x={x} y={y + h / 2 - 10} fill={color} fillOpacity={0.85} fontSize={17} fontFamily="Anton_400Regular" textAnchor="middle">
+        {zone.name.toUpperCase()}
+      </SvgText>
+    </G>
+  );
+}
 
 /** Legend entries for the landmarks. */
 export const LANDMARK_KEY = [
