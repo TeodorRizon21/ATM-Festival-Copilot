@@ -50,7 +50,7 @@ You get a squad's night plan that an algorithm already computed: each member's t
 People glance at this on their phone between sets, in the dark, for three seconds. Write as little as possible.
 - headline: max 6 words that sum up the night.
 - steps: the 2 to 4 moments that matter, in time order. kind "split" when the squad splits up (say who goes where), "regroup" for the meeting point, "break" for a stop with a short predicted queue, "discover" for a set picked for someone's taste, "go" to head to a big set together, "heads_up" first if "change" is set (what got delayed and what it means). Max 8 words each, no time inside the text.
-- per_member: one line per member, max 10 words, their very next move.
+- per_member: one line per member, max 10 words, their very next move. If their next set has "go_now", they are already late: say "Go now" (with the walk), never a leave time. Otherwise use "leave_at" when it is given.
 - Use artist, stage and place names and HH:MM times exactly as given. Never invent sets, places, times or numbers.
 - Plain words, no emojis, no markdown, no filler like "get ready for an amazing night". Write in the requested language.`;
 

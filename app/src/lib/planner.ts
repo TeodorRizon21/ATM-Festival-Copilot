@@ -20,7 +20,10 @@
 //
 // DETERMINISM
 //   Same input → same plan on every phone: members and stages are sorted, ties are broken by fixed order,
-//   and live positions are snapped to the nearest stage zone (so GPS jitter between phones changes nothing).
+//   and every phone reads the same live positions from the database.
+//   GPS noise: the start cost is the real walk from where you stand (smooth, no snapping to a stage that could
+//   flip halfway between two), and the phone passes its previous plan, whose choices get a small bonus
+//   (WEIGHTS.inertia): the plan changes when something real changes (a delay, a pick, a long walk), not on noise.
 
 import type { FestivalSet, Pick, Poi, PoiStatus, PoiType, Priority, Stage } from './types';
 import { NIGHT_END_MIN, setEnd, setStart } from './time';
@@ -38,6 +41,9 @@ export const WEIGHTS = {
   walkPerMin: 0.4,
   buddy: 3,
   extraFriend: 0.5,
+  // per slot, for keeping what the previous plan said: decides ties and noise (half a minute of walking),
+  // never a real preference (the smallest one, unpicked vs break, is 0.5)
+  inertia: 0.2,
 };
 export type Weights = typeof WEIGHTS;
 
@@ -50,6 +56,7 @@ const BREAK_STOP_MIN = 15; // breaks this long get a bar / toilet / food suggest
 const SERVICE_MIN = 2; // time at the counter once you reach the front of the queue
 const MAX_STOP_WAIT = 20; // never suggest a stop with a longer predicted queue
 const LEAVE_AT_WALK_MIN = 3; // show "leave at" when the walk is at least this long
+const MIN_CATCH_MIN = 10; // a set the walk cuts to less than this is left out: "6 minutes of Vantablu" is not a plan
 const DISCOVERY_FLAG = 0.5; // affinity needed to label an unpicked set as a discovery
 const SEEN_SHARE = 0.5; // a picked set counts as seen if the plan covers half of what is left of it
 const CLASH_MIN = 10; // two picks clash if they overlap at least this long on different stages
@@ -145,6 +152,8 @@ export type PlanInput = {
   /** Genres from each member's profile: feed the taste used for discovery sets, next to their picks. */
   genres?: Record<string, string[] | null | undefined>;
   weights?: Partial<Weights>;
+  /** The plan this phone showed before, for the same squad: its choices get WEIGHTS.inertia (see DETERMINISM). */
+  previous?: Plan | null;
   /** Force a solver (tests); default picks exact when the squad is small enough. */
   solver?: 'auto' | 'exact' | 'coordinate';
 };
@@ -184,12 +193,6 @@ function affinity(taste: Set<string> | undefined, set: FestivalSet): number {
   const tokens = genreTokens(set.genre);
   if (tokens.length === 0) return 0;
   return tokens.filter((t) => taste.has(t)).length / tokens.length;
-}
-
-function nearestStage(pos: { x: number; y: number }, stages: Stage[]): number {
-  let best = 0;
-  for (let s = 1; s < stages.length; s++) if (walkMin(pos, stages[s]) < walkMin(pos, stages[best])) best = s;
-  return best;
 }
 
 // ---------------- solvers ----------------
@@ -474,25 +477,34 @@ export function buildPlan(input: PlanInput): Plan {
     return pr ? w[pr] : w.unpicked + w.discovery * affinity(taste.get(m), set);
   };
 
+  // what the previous plan said for each slot still ahead: a stage id, or FREE for a break anywhere
+  const before = new Map((input.previous?.slots ?? []).map((s) => [s.min, s.at]));
+  const kept = (t: number, m: string, k: number) => {
+    const was = before.get(slotMin(t))?.[m];
+    return was !== undefined && (k < S ? was === stages[k].id : was === FREE);
+  };
+
   const unary = new Float64Array(T * M * K);
   for (let t = 0; t < T; t++)
     for (let i = 0; i < M; i++)
       for (let k = 0; k < K; k++) {
         const set = k < S ? setAt[t][k] : undefined;
-        unary[(t * M + i) * K + k] = k >= S ? w.free : set ? valueOf(order[i], set) : -Infinity;
+        const value = k >= S ? w.free : set ? valueOf(order[i], set) : -Infinity;
+        unary[(t * M + i) * K + k] = value + (kept(t, order[i], k) ? w.inertia : 0);
       }
 
   const moveLoc = new Float64Array(S * S);
   for (let a = 0; a < S; a++)
     for (let b = 0; b < S; b++) moveLoc[a * S + b] = walkMin(stages[a], stages[b]) * w.walkPerMin;
 
-  const zone = order.map((m) => {
-    const pos = input.startPositions?.[m];
-    return pos ? nearestStage(pos, stages) : -1;
-  });
+  // the real walk from where each member stands: smooth in the position, so a few metres of GPS jitter
+  // move the cost by a few hundredths (inertia absorbs that), never by a whole stage-to-stage walk
+  const startPos = order.map((m) => input.startPositions?.[m] ?? null);
   const start = new Float64Array(M * K);
-  for (let i = 0; i < M; i++)
-    for (let k = 0; k < K; k++) start[i * K + k] = zone[i] < 0 ? 0 : moveLoc[zone[i] * S + (k % S)];
+  for (let i = 0; i < M; i++) {
+    const pos = startPos[i];
+    if (pos) for (let k = 0; k < K; k++) start[i * K + k] = walkMin(pos, stages[k % S]) * w.walkPerMin;
+  }
 
   const problem: Problem = {
     T,
@@ -542,7 +554,7 @@ export function buildPlan(input: PlanInput): Plan {
       option: (t) => placeOf(t, i),
       setAt,
       stages,
-      startPos: zone[i] >= 0 ? stages[zone[i]] : null,
+      startPos: startPos[i],
       priorityOf: (setId) => prio.get(`${m}:${setId}`) ?? null,
       isDiscovery: (set) => !prio.has(`${m}:${set.id}`) && affinity(taste.get(m), set) >= DISCOVERY_FLAG,
       pois: input.pois,
@@ -612,7 +624,7 @@ function buildItems(ctx: {
   option: (t: number) => number;
   setAt: (FestivalSet | undefined)[][];
   stages: Stage[];
-  startPos: Stage | null;
+  startPos: { x: number; y: number } | null;
   priorityOf: (setId: string) => Priority | null;
   isDiscovery: (set: FestivalSet) => boolean;
   pois: Poi[];
@@ -650,6 +662,7 @@ function buildItems(ctx: {
 
   // 3. breaks fill the gaps between sets
   const items: PlanItem[] = [];
+  const skipped = new Set<Raw>(); // sets the walk cut too short: you stay put instead of running over
   let here: { x: number; y: number } | null = ctx.startPos;
   raw.forEach((r, j) => {
     if (r.set) {
@@ -658,7 +671,13 @@ function buildItems(ctx: {
       // coming straight from another set: you leave when it ends and arrive after the walk
       const prev = items[items.length - 1];
       const start = prev?.kind === 'set' ? Math.min(b.end, Math.max(b.start, prev.end + walk)) : b.start;
-      if (b.end - start < 1) return;
+      const caught = b.end - start;
+      // a set that is simply nearly over (you're already there) still shows; one the plan cut short doesn't
+      const left = setEnd(r.set) - Math.max(setStart(r.set), ctx.fromMin);
+      if (caught < 1 || (caught < MIN_CATCH_MIN && caught < left)) {
+        skipped.add(r);
+        return;
+      }
       items.push({
         kind: 'set',
         start,
@@ -675,7 +694,9 @@ function buildItems(ctx: {
     }
     const prevSet = raw[j - 1]?.set ? bounds.get(raw[j - 1]) : undefined;
     const nextSet = raw[j + 1]?.set ? bounds.get(raw[j + 1]) : undefined;
-    const start = Math.max(ctx.fromMin, prevSet ? prevSet.end : r.start);
+    // after a skipped set the break starts where you actually are in the timeline, not where the set ended
+    const after = skipped.has(raw[j - 1]) ? (items[items.length - 1]?.end ?? ctx.fromMin) : prevSet ? prevSet.end : r.start;
+    const start = Math.max(ctx.fromMin, after);
     const end = nextSet ? nextSet.start : r.end;
     if (end - start < 1) return;
     const item: PlanItem = { kind: 'break', start, end, stageId: r.stage.id };
