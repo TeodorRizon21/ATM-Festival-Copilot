@@ -38,7 +38,7 @@ export function NoSquad() {
       </Card>
       <Card style={{ gap: S.md }}>
         <Label>Or join with a code</Label>
-        <Field label="Invite code" value={code} onChangeText={setCode} placeholder="BUDDY1" autoCapitalize="characters" error={err} />
+        <Field label="Invite code" value={code} onChangeText={setCode} placeholder="ABC123" autoCapitalize="characters" error={err} />
         <Button title="Join squad" kind="ghost" onPress={async () => { setErr(null); const r = await joinSquad(code); if (!r.ok) setErr(r.error); }} />
       </Card>
     </View>
@@ -84,7 +84,7 @@ function Friends({ inSquad, hasSquad }: { inSquad: Set<string>; hasSquad: boolea
     <View style={{ gap: S.md }}>
       <Label style={{ marginTop: S.sm }}>Friends</Label>
       <PeopleSearch />
-      <Body dim style={{ fontSize: 12 }}>Demo: search ana, mihai, ioana or radu, or join their squad with code BUDDY1. Tap anyone to see their profile.</Body>
+      <Body dim style={{ fontSize: 12 }}>Tap anyone to see their profile.</Body>
 
       {incoming.length > 0 && (
         <>

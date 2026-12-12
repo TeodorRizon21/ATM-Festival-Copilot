@@ -29,7 +29,11 @@ import type {
   User,
 } from '@/lib/types';
 
-const DEMO_KEY = 'festival-buddy:demo-user';
+const DEMO_KEY = 'festival-buddy:demo-user'; // old demo sign-in, cleared on start
+
+// The fictional demo squad (Ana, Mihai, Ioana, Radu, squad BUDDY1) is still in the database for the
+// organizer simulator, but real people use the app now, so nobody sees it. Demo ids share this prefix.
+const isDemo = (id: string | null | undefined) => !!id && id.startsWith('00000000-0000-0000-0000-');
 const INTRO_KEY = 'festival-buddy:intro-seen';
 const OUTBOX_KEY = 'festival-buddy:outbox';
 
@@ -154,7 +158,7 @@ export const useFestival = create<State & Actions>((set, get) => ({
           supabase.from('sets').select('*').order('start_min'),
           supabase.from('pois').select('*'),
           supabase.from('poi_status').select('*'),
-          supabase.from('users').select('*').order('name'),
+          supabase.from('users').select('*').eq('is_demo', false).order('name'),
           supabase.from('squads').select('*'),
           supabase.from('friendships').select('*'),
           supabase.from('picks').select('*'),
@@ -173,30 +177,31 @@ export const useFestival = create<State & Actions>((set, get) => ({
       if (firstError) throw firstError;
 
       const authUser = session.data.session?.user ?? null;
+      if (demoId) AsyncStorage.removeItem(DEMO_KEY);
       set({
         loaded: true,
         error: null,
         introSeen: intro === '1',
         authId: authUser?.id ?? null,
         authEmail: authUser?.email ?? null,
-        demoId,
-        meId: authUser?.id ?? demoId,
+        demoId: null,
+        meId: authUser?.id ?? null,
         stages: stages.data ?? [],
         sets: sets.data ?? [],
         pois: pois.data ?? [],
         status: Object.fromEntries((status.data ?? []).map((s: PoiStatus) => [s.poi_id, s])),
         users: users.data ?? [],
-        squads: squads.data ?? [],
-        friendships: friendships.data ?? [],
-        picks: picks.data ?? [],
-        locations: Object.fromEntries((locations.data ?? []).map((l: Location) => [l.user_id, l])),
+        squads: (squads.data ?? []).filter((q: Squad) => !isDemo(q.id)),
+        friendships: (friendships.data ?? []).filter((f: Friendship) => !isDemo(f.requester) && !isDemo(f.addressee)),
+        picks: (picks.data ?? []).filter((p: Pick) => !isDemo(p.user_id)),
+        locations: Object.fromEntries((locations.data ?? []).filter((l: Location) => !isDemo(l.user_id)).map((l: Location) => [l.user_id, l])),
         orders: orders.data ?? [],
         rewards: rewards.data ?? [],
         points: points.data ?? [],
         aftermovies: aftermovies.data ?? [],
         clock: clock.data ?? get().clock,
-        messages: messages.data ?? [],
-        reads: reads.data ?? [],
+        messages: (messages.data ?? []).filter((m: Message) => !isDemo(m.user_id) && !isDemo(m.squad_id)),
+        reads: (reads.data ?? []).filter((r: SquadRead) => !isDemo(r.user_id)),
         outbox: parseOutbox(outboxRaw),
       });
       subscribe();
@@ -337,7 +342,7 @@ export const useFestival = create<State & Actions>((set, get) => ({
     const me = get().meId;
     if (!me) return { ok: false, error: 'Not signed in' };
     const { data } = await supabase.from('squads').select('*').eq('invite_code', inviteCode.trim().toUpperCase()).maybeSingle();
-    if (!data) return { ok: false, error: 'No squad with that code. Check it and try again.' };
+    if (!data || isDemo((data as Squad).id)) return { ok: false, error: 'No squad with that code. Check it and try again.' };
     set({ squads: upsert(get().squads, data as Squad, (s) => s.id) });
     await setSquad(me, (data as Squad).id);
     return { ok: true };
@@ -534,7 +539,7 @@ function subscribe() {
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locations' }, ({ new: row }) => {
       const r = row as Location;
-      if (r?.user_id) s.setState({ locations: { ...s.getState().locations, [r.user_id]: r } });
+      if (r?.user_id && !isDemo(r.user_id)) s.setState({ locations: { ...s.getState().locations, [r.user_id]: r } });
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sets' }, ({ new: row }) => {
       const r = row as FestivalSet;
@@ -558,11 +563,11 @@ function subscribe() {
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, ({ new: row }) => {
       const r = row as User;
-      if (r?.id) s.setState({ users: upsert(s.getState().users, r, (x) => x.id) });
+      if (r?.id && !r.is_demo) s.setState({ users: upsert(s.getState().users, r, (x) => x.id) });
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'squads' }, ({ new: row }) => {
       const r = row as Squad;
-      if (r?.id) s.setState({ squads: upsert(s.getState().squads, r, (x) => x.id) });
+      if (r?.id && !isDemo(r.id)) s.setState({ squads: upsert(s.getState().squads, r, (x) => x.id) });
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, (payload) => {
       const list = s.getState().friendships;
@@ -575,7 +580,7 @@ function subscribe() {
     })
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, ({ new: row }) => {
       const r = row as Message;
-      if (r?.id && !s.getState().deadZone) s.setState({ messages: upsert(s.getState().messages, r, (x) => x.id) });
+      if (r?.id && !isDemo(r.user_id) && !isDemo(r.squad_id) && !s.getState().deadZone) s.setState({ messages: upsert(s.getState().messages, r, (x) => x.id) });
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'squad_reads' }, ({ new: row }) => {
       const r = row as SquadRead;
@@ -588,6 +593,7 @@ function subscribe() {
         s.setState({ picks: picks.filter((p) => !(p.user_id === o.user_id && p.set_id === o.set_id)) });
       } else {
         const r = payload.new as Pick;
+        if (isDemo(r.user_id)) return;
         s.setState({ picks: upsert(picks, r, (p) => `${p.user_id}:${p.set_id}`) });
       }
     })
