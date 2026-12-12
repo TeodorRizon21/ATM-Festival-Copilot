@@ -465,6 +465,14 @@
     // },
   },
 
+  // The app calls the functions with the publishable key (sb_publishable_...), which is not a JWT:
+  // with verify_jwt on, the gateway would reject every call with "Invalid JWT".
+  // The functions only read the request body and hold no user data; the Anthropic key stays server-side.
+  "functions": {
+    "plan-explain": { "verify_jwt": false },
+    "assistant": { "verify_jwt": false }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

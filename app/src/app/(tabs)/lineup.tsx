@@ -9,7 +9,8 @@ import { useNow, usePlan } from '@/lib/hooks';
 import { fmt, fmtRange, setEnd, setStart } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import { level } from '@/lib/crowd';
-import type { Plan, PlanItem } from '@/lib/planner';
+import { eventsFor, type Plan, type PlanItem } from '@/lib/planner';
+import { PlanChangeBanner } from '@/components/PlanChangeBanner';
 import type { Priority } from '@/lib/types';
 
 export default function LineupScreen() {
@@ -45,6 +46,7 @@ function SquadPlan() {
   const mine = plan.items[meId] ?? [];
   return (
     <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
+      <PlanChangeBanner />
       {delayNote && <Pill text={`⚠ Delays: ${delayNote}`} color={C.mid} small />}
       <Body dim style={{ fontSize: 13 }}>Built from your squad's picks. Changes live when anyone picks a set or a stage runs late.</Body>
       <Label style={{ marginTop: S.sm }}>Timeline</Label>
@@ -62,8 +64,7 @@ function TimelineItem({ item, now, plan, last }: { item: PlanItem; now: number; 
   const { sets, stages, pois, status, users, meId } = useFestival();
   const live = now >= item.start && now < item.end;
   const past = now >= item.end;
-  const split = plan.events.find((e) => e.kind === 'split' && e.min === item.start);
-  const regroup = plan.events.find((e) => e.kind === 'regroup' && Math.abs(e.min - item.start) <= 10);
+  const { split, regroup } = eventsFor(plan, item, last);
   const stage = stages.find((s) => s.id === item.stageId);
   const dotColor = item.kind === 'break' ? C.faint : stage?.color ?? C.accent;
 
@@ -75,8 +76,10 @@ function TimelineItem({ item, now, plan, last }: { item: PlanItem; now: number; 
   );
 
   if (item.kind === 'break') {
-    const poi = pois.find((p) => p.id === item.poiId);
-    const wait = poi ? status[poi.id]?.predicted_15 ?? 0 : 0;
+    // the planner's forecast for the time of the break; fall back to the live 15-minute prediction
+    const stop = item.stops?.[0];
+    const poi = pois.find((p) => p.id === (stop?.poiId ?? item.poiId));
+    const wait = stop ? stop.waitMin : poi ? status[poi.id]?.predicted_15 ?? 0 : 0;
     return (
       <View style={{ flexDirection: 'row', gap: S.sm, opacity: past ? 0.45 : 1 }}>
         {rail}
@@ -102,11 +105,15 @@ function TimelineItem({ item, now, plan, last }: { item: PlanItem; now: number; 
     <View style={{ flexDirection: 'row', gap: S.sm, opacity: past ? 0.45 : 1 }}>
       {rail}
       <View style={{ flex: 1, gap: 6 }}>
-        {split && split.kind === 'split' && (
+        {split && (
           <Pill small color={C.squad} text={`↯ Squad splits · regroup ${fmt(split.regroupMin)} @ ${pois.find((p) => p.id === split.regroupPoiId)?.name}`} />
         )}
-        {regroup && regroup.kind === 'regroup' && !split && (
-          <Pill small color={C.squad} text={`⟳ Regroup ${fmt(regroup.min)} @ ${pois.find((p) => p.id === regroup.poiId)?.name}`} />
+        {regroup && !split && (
+          <Pill
+            small
+            color={C.squad}
+            text={`⟳ ${regroup.final ? 'Meet after the last set' : 'Regroup'} ${fmt(regroup.min)} @ ${pois.find((p) => p.id === regroup.poiId)?.name}`}
+          />
         )}
         <Card glow={live ? stage?.color : undefined} style={{ gap: 4, padding: S.md }}>
           <Shard color={stage?.color} size={44} style={{ top: -1, right: -1 }} />
@@ -119,7 +126,12 @@ function TimelineItem({ item, now, plan, last }: { item: PlanItem; now: number; 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' }}>
             <Text style={{ color: stage?.color, fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.8 }}>{stage?.name}</Text>
             {item.priority && <Pill small text={item.priority} color={item.priority === 'must' ? C.must : C.nice} />}
-            {item.walkMin ? <Body dim style={{ fontSize: 12 }}>{item.walkMin} min walk</Body> : null}
+            {item.discovery && <Pill small text="✦ for your taste" color={C.ai} />}
+            {item.walkMin ? (
+              <Body dim style={{ fontSize: 12 }}>
+                {item.walkMin} min walk{item.leaveAt != null && item.leaveAt > now ? ` · leave ${fmt(item.leaveAt)}` : ''}
+              </Body>
+            ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             {withIds.length ? (
