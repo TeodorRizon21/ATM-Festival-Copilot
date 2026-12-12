@@ -31,21 +31,21 @@ export function FestivalMap({ onPoi, selected, heightRatio = 1 }: { onPoi?: (p: 
           </RadialGradient>
         ))}
       </Defs>
-      <Rect x={0} y={0} width={W} height={H} rx={40} fill="#0A0D12" stroke={C.border} strokeWidth={3} />
+      <Rect x={0} y={0} width={W} height={H} rx={40} fill="#0A0B0A" stroke="#FFFFFF24" strokeWidth={3} />
       {/* beach / water strip and main paths */}
       <Path d="M0 1260 Q 250 1220 500 1260 T 1000 1250 L1000 1400 L0 1400 Z" fill="#0B1A26" />
-      <Path d="M500 1330 L500 540 M500 540 L180 900 M500 540 L820 760 M500 540 L500 180 M420 1050 L640 1100" stroke="#1A2130" strokeWidth={26} strokeLinecap="round" fill="none" />
+      <Path d="M500 1330 L500 540 M500 540 L180 900 M500 540 L820 760 M500 540 L500 180 M420 1050 L640 1100" stroke="#1B1E1B" strokeWidth={26} strokeLinecap="round" fill="none" />
 
       {stages.map((s) => {
         const playing = sets.find((x) => x.stage_id === s.id && setStart(x) <= now && setEnd(x) > now);
         return (
           <G key={s.id}>
             <Circle cx={s.x} cy={s.y} r={150} fill={`url(#g-${s.id})`} />
-            <Rect x={s.x - 85} y={s.y - 32} width={170} height={64} rx={14} fill={C.card} stroke={s.color} strokeWidth={4} />
-            <SvgText x={s.x} y={s.y - 4} fill={s.color} fontSize={22} fontWeight="900" textAnchor="middle">
+            <Rect x={s.x - 130} y={s.y - 48} width={260} height={96} rx={20} fill={C.card} stroke={s.color} strokeWidth={5} />
+            <SvgText x={s.x} y={s.y - 4} fill={s.color} fontSize={38} fontFamily="Anton_400Regular" textAnchor="middle">
               {s.name.toUpperCase()}
             </SvgText>
-            <SvgText x={s.x} y={s.y + 22} fill={C.text} fontSize={18} fontWeight="700" textAnchor="middle">
+            <SvgText x={s.x} y={s.y + 34} fill={C.text} fontSize={26} fontFamily="Inter_800ExtraBold" textAnchor="middle">
               {playing ? playing.artist : '—'}
             </SvgText>
           </G>
@@ -59,12 +59,12 @@ export function FestivalMap({ onPoi, selected, heightRatio = 1 }: { onPoi?: (p: 
         const isSel = selected === p.id;
         return (
           <G key={p.id} onPress={() => onPoi?.(p)}>
-            <Circle cx={p.x} cy={p.y} r={isSel ? 44 : 34} fill={C.bg} stroke={color} strokeWidth={isSel ? 8 : 5} />
-            <SvgText x={p.x} y={p.y + 8} fontSize={p.type === 'toilet' ? 20 : 26} fontWeight="900" fill={color} textAnchor="middle">
+            <Circle cx={p.x} cy={p.y} r={isSel ? 54 : 44} fill={C.bg} stroke={color} strokeWidth={isSel ? 8 : 5} />
+            <SvgText x={p.x} y={p.y + 11} fontSize={p.type === 'toilet' ? 26 : 36} fontWeight="900" fill={color} textAnchor="middle">
               {ICON[p.type]}
             </SvgText>
             {p.type !== 'meet' && (
-              <SvgText x={p.x} y={p.y + 62} fontSize={20} fontWeight="800" fill={color} textAnchor="middle">
+              <SvgText x={p.x} y={p.y + 84} fontSize={32} fontFamily="Anton_400Regular" fill={color} textAnchor="middle">
                 {Math.round(wait)}′
               </SvgText>
             )}
@@ -77,8 +77,8 @@ export function FestivalMap({ onPoi, selected, heightRatio = 1 }: { onPoi?: (p: 
         if (!loc) return null;
         return (
           <G key={u.id}>
-            <Circle cx={loc.x} cy={loc.y} r={24} fill={u.avatar_color} stroke={C.bg} strokeWidth={4} />
-            <SvgText x={loc.x} y={loc.y + 8} fontSize={22} fontWeight="900" fill={C.accentInk} textAnchor="middle">
+            <Circle cx={loc.x} cy={loc.y} r={32} fill={u.avatar_color} stroke={C.bg} strokeWidth={4} />
+            <SvgText x={loc.x} y={loc.y + 10} fontSize={30} fontWeight="900" fill={C.accentInk} textAnchor="middle">
               {u.name[0]}
             </SvgText>
           </G>
