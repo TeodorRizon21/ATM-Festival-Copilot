@@ -9,10 +9,17 @@ import { NIGHT_END_MIN, setEnd, setStart } from './time';
 import type { PoiStatus } from './types';
 
 const DEMO_START_MIN = 210; // 21:30
+const REAL_SOURCE_FRESH_MS = 30_000;
 
 function world(): CrowdWorld {
   const s = useFestival.getState();
   return { sets: s.sets, stages: s.stages, pois: s.pois };
+}
+
+/** A real input (queue camera in queue/, sensors) owns a POI while it keeps reporting.
+ *  If it goes quiet for 30 s, the simulator takes the POI back. */
+function realSourceLive(st?: PoiStatus) {
+  return !!st?.source && st.source !== 'sim' && Date.now() - Date.parse(st.updated_at) < REAL_SOURCE_FRESH_MS;
 }
 
 /** Advance the festival by `dt` minutes: clock, queues, squad positions. */
@@ -22,10 +29,12 @@ export async function tick(dt: number) {
   const to = Math.min(NIGHT_END_MIN, from + dt);
   const w = world();
 
-  const rows = s.pois.map((p) => {
-    const occ = stepOccupancy(p, s.status[p.id]?.occupancy ?? 0, from, to - from, w);
-    return { ...computeStatus(p, occ, to, w), updated_at: new Date().toISOString() };
-  });
+  const rows = s.pois
+    .filter((p) => !realSourceLive(s.status[p.id]))
+    .map((p) => {
+      const occ = stepOccupancy(p, s.status[p.id]?.occupancy ?? 0, from, to - from, w);
+      return { ...computeStatus(p, occ, to, w), source: 'sim', updated_at: new Date().toISOString() };
+    });
 
   await Promise.all([
     supabase.from('festival_clock').update({ now_min: to, updated_at: new Date().toISOString() }).eq('id', 1),
@@ -105,24 +114,26 @@ export async function endSetNow(stageId: string) {
   const stage = s.stages.find((x) => x.id === stageId)!;
   const w = world();
   const rows = s.pois
-    .filter((p) => p.type !== 'meet')
+    .filter((p) => p.type !== 'meet' && !realSourceLive(s.status[p.id]))
     .map((p) => {
       const closeness = Math.max(0, 1 - dist(stage, p) / 700); // 1 next to the stage, 0 far away
       const surge = playing.expected_crowd * 0.004 * closeness;
       const occ = Math.min(p.capacity * 3, (s.status[p.id]?.occupancy ?? 0) + surge);
-      return { ...computeStatus(p, occ, now, w), updated_at: new Date().toISOString() };
+      return { ...computeStatus(p, occ, now, w), source: 'sim', updated_at: new Date().toISOString() };
     });
   await supabase.from('poi_status').upsert(rows);
   return playing;
 }
 
-/** A toilet sensor reports the area is packed. */
+/** A toilet sensor reports the area is packed. The reading holds for 30 s, then the simulator lets it drain. */
 export async function sensorFull(poiId: string) {
   const s = useFestival.getState();
   const p = s.pois.find((x) => x.id === poiId);
   if (!p) return;
   const occ = p.capacity * 2;
-  await supabase.from('poi_status').upsert({ ...computeStatus(p, occ, s.clock.now_min, world()), updated_at: new Date().toISOString() });
+  await supabase
+    .from('poi_status')
+    .upsert({ ...computeStatus(p, occ, s.clock.now_min, world()), source: 'sensor', updated_at: new Date().toISOString() });
 }
 
 export async function resetDemo() {
@@ -134,6 +145,7 @@ export async function resetDemo() {
     supabase.from('poi_status').upsert(
       s.pois.map((p) => ({
         ...computeStatus(p, p.type === 'meet' ? 0 : Math.round(p.capacity * 0.15), DEMO_START_MIN, w),
+        source: 'sim',
         updated_at: new Date().toISOString(),
       })),
     ),

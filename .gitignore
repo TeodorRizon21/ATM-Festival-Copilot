@@ -5,3 +5,9 @@ node_modules/
 aftermovie/out/
 aftermovie/clips/
 .env
+
+# python (queue/, aftermovie/)
+.venv/
+__pycache__/
+*.pt
+*.mlpackage

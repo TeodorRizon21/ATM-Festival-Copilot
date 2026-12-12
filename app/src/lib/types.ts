@@ -29,11 +29,14 @@ export type Poi = {
   menu: MenuItem[];
 };
 
+export type PoiStatusSource = 'sim' | 'camera' | 'sensor' | 'report';
+
 export type PoiStatus = {
   poi_id: string;
   occupancy: number;
   queue_min: number;
   predicted_15: number;
+  source?: PoiStatusSource; // see migration *_poi_status_source.sql
   updated_at: string;
 };
 

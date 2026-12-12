@@ -1,0 +1,5 @@
+# Versions tested on MacBook Pro M1 (Python 3.10, torch MPS), 9-12 Dec 2026
+ultralytics==8.4.231
+supervision==0.33.1
+numpy==1.26.4
+requests==2.34.2
