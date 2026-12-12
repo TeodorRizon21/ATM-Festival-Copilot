@@ -2,7 +2,7 @@
 - a new clip in `clips` (status 'uploaded'): download it, contact sheet + signal analysis (no AI) -> status 'ready'.
 - after a finished aftermovie, the clips it used are deleted (storage, rows, local copies); only the video stays.
 - a queued `aftermovie_jobs` row (someone pressed "Make our aftermovie"): Claude tags the squad's clips (only now: AI runs
-  on a button press), the director picks the moments (15 s template for small pools), render, upload to the
+  on a button press), the director picks the moments on the squad's song (15 s template for small pools), render, upload to the
   `aftermovies` bucket + row, and progress lines along the way so the app can show them.
 
 Usage:  python worker.py            (Ctrl+C to stop; needs app/.env or EXPO_PUBLIC_SUPABASE_URL / _KEY)
@@ -187,9 +187,16 @@ def run_job(job: dict):
     env = {**os.environ, "AFTERMOVIE_CLIPS": str(d)}
     timeline, video = d / f"job_{jid}.json", d / f"job_{jid}.mp4"
 
+    # The song the squad picked in the app; an unknown or missing id (old app) lets the director choose.
+    track = job.get("track")
+    if track and not (HERE / "tracks" / f"{track}.json").exists():
+        print(f"  unknown track {track!r}: the director picks one")
+        track = None
+
     step("Picking the best moments")
     subprocess.run([sys.executable, str(HERE / "director.py"), "--clips", str(d / "clips.json"), "--template", "auto",
-                    "--hook-text", hook, "--out", str(timeline)], env=env, cwd=HERE, check=True, capture_output=True, text=True)
+                    "--hook-text", hook, "--out", str(timeline), *(["--track", track] if track else [])],
+                   env=env, cwd=HERE, check=True, capture_output=True, text=True)
     tl = json.loads(timeline.read_text())
 
     step(f"Cutting {len(tl['segments'])} moments to the beat")
@@ -200,7 +207,7 @@ def run_job(job: dict):
     aid = str(uuid.uuid4())
     path = f"{squad_id}/{aid}.mp4"
     upload("aftermovies", path, video, "video/mp4")
-    rest("POST", "aftermovies", {"id": aid, "squad_id": squad_id, "storage_path": path,
+    rest("POST", "aftermovies", {"id": aid, "squad_id": squad_id, "storage_path": path, "track": tl["track"],
                                  "caption": f"{hook} · made live with Festival Buddy #FestivalBuddy"})
     secs = float(json.loads(subprocess.run(
         [FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "json", str(video)],

@@ -1,6 +1,6 @@
 // Relive: the squad's aftermovie (a hidden tab, so the bottom bar stays). Film or add clips (they upload to the `clips` bucket and the render laptop pre-analyses
 // them), then "Make our aftermovie" asks the worker (aftermovie/worker.py) for a beat-synced cut; Claude tags the clips
-// only on that tap. Progress and the finished video arrive live (Realtime on clips, aftermovie_jobs, aftermovies).
+// only on that tap. The squad picks the song first. Progress and the finished video arrive live (Realtime on clips, aftermovie_jobs, aftermovies).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +32,14 @@ type Job = {
 };
 
 const MIN_CLIPS = 3;
+
+// The songs the render laptop has (aftermovie/tracks/<id>.json). Both are royalty-free; the cut follows each one's beat.
+const SONGS = [
+  { id: 'sub_clair-no-copyright-music-620331', name: 'Dance', bpm: 123 },
+  { id: 'the_mountain-baile-funk-618206', name: 'Funk', bpm: 112 },
+] as const;
+type SongId = (typeof SONGS)[number]['id'];
+const songName = (id?: string | null) => SONGS.find((s) => s.id === id)?.name ?? null;
 const MAX_BYTES = 50 * 1024 * 1024; // Supabase Free: 50 MB per file
 
 const STATUS: Record<ClipStatus, { text: string; color: string }> = {
@@ -58,6 +66,7 @@ export default function ReliveScreen() {
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null); // null = the newest aftermovie
+  const [song, setSong] = useState<SongId>(SONGS[0].id);
   const scroll = useRef<ScrollViewInstance>(null);
   const tabSpace = useTabSpace(); // room for the floating tab bar
 
@@ -159,7 +168,7 @@ export default function ReliveScreen() {
   async function make() {
     if (!squadId || !meId) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const row = { id: uuid(), squad_id: squadId, requested_by: meId, status: 'queued' as const };
+    const row = { id: uuid(), squad_id: squadId, requested_by: meId, status: 'queued' as const, track: song };
     setJob({ ...row, step: 'Sending to the editor', stats: null, aftermovie_id: null, error: null, created_at: new Date().toISOString() });
     const { error } = await supabase.from('aftermovie_jobs').insert(row);
     if (error) setJob((j) => (j && j.id === row.id ? { ...j, status: 'failed', step: null, error: 'No signal. Try again in a moment.' } : j));
@@ -254,6 +263,25 @@ export default function ReliveScreen() {
               Clips are deleted once your aftermovie is made. Add new ones for the next.
             </Text>
           ) : null}
+        </View>
+
+        <View style={{ gap: S.sm }}>
+          <Label>Song</Label>
+          <View style={{ flexDirection: 'row', gap: S.sm }}>
+            {SONGS.map((s) => (
+              <SongChoice
+                key={s.id}
+                name={s.name}
+                bpm={s.bpm}
+                selected={song === s.id}
+                disabled={working}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setSong(s.id);
+                }}
+              />
+            ))}
+          </View>
         </View>
 
         <View style={{ gap: S.xs }}>
@@ -379,6 +407,12 @@ function MovieCard({ movie, title, stats }: { movie: Aftermovie; title: string; 
           AI watched {stats.clips} clips ({stats.minutes} min) and picked {stats.moments} moments
         </Text>
       ) : null}
+      {songName(movie.track) ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <Ionicons name="musical-notes" size={14} color={C.dim} />
+          <Text style={{ color: C.dim, fontFamily: F.medium, fontSize: 13 }}>Cut to {songName(movie.track)}</Text>
+        </View>
+      ) : null}
       {movie.caption ? <Body dim style={{ textAlign: 'center' }}>{movie.caption}</Body> : null}
       <Button
         title="Share"
@@ -388,5 +422,36 @@ function MovieCard({ movie, title, stats }: { movie: Aftermovie; title: string; 
         }}
       />
     </Card>
+  );
+}
+
+/** One song to cut to: name and tempo; the picked one glows in the AI colour. */
+function SongChoice({ name, bpm, selected, disabled, onPress }: { name: string; bpm: number; selected: boolean; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || selected}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled }}
+      style={({ pressed }) => ({
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: R.md,
+        borderWidth: selected ? 1.5 : 1,
+        borderColor: selected ? C.ai : C.border,
+        backgroundColor: pressed ? C.cardHi : C.card,
+        opacity: disabled && !selected ? 0.5 : 1,
+      })}
+    >
+      <Ionicons name={selected ? 'musical-notes' : 'musical-notes-outline'} size={20} color={selected ? C.ai : C.dim} />
+      <View style={{ gap: 1 }}>
+        <Text style={{ color: selected ? C.text : C.dim, fontFamily: F.bold, fontSize: 16 }}>{name}</Text>
+        <Text style={{ color: C.faint, fontFamily: F.body, fontSize: 12 }}>{bpm} BPM</Text>
+      </View>
+    </Pressable>
   );
 }

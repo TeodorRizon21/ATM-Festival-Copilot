@@ -66,6 +66,7 @@ The app no longer shows "Generated with AI" labels (team decision, 13 Dec); ever
 | Pitch demo clips: six silent phone videos (taps, scrolls, highlights) made by a Python + ffmpeg script from the team's real phone screenshots, played in the demo slides; speech updated to match (`PITCH.md`, slides hosted as a Claude artifact) | Written and rendered by Claude Code |
 | New planet-pin logo: the team's design redrawn as vector (pin, planet, ring in front and behind) in the brand SVGs, app icon, adaptive icon, splash image, `Brand.tsx`, and the opening animation (planet pops in, ring swings open) (`app/assets/brand/*`, `components/Brand.tsx`, `components/AnimatedSplash.tsx`) | Written by Claude Code from the team's logo image |
 | Offline pitch files: one self-contained HTML deck (fonts, logo, clips embedded, animations, notes) and a PowerPoint with the clips embedded to autoplay (`pitch/`) | Built by Claude Code with Python scripts |
+| Aftermovie song choice: Dance / Funk picker on Relive, the worker cuts to the picked song, the card shows it (`app/src/app/(tabs)/relive.tsx`, `aftermovie/worker.py`, migration `20261213090000_aftermovie_track.sql`) | Code written by Claude Code |
 
 ## Datasets
 
