@@ -29,7 +29,7 @@ export type Poi = {
   menu: MenuItem[];
 };
 
-export type PoiStatusSource = 'sim' | 'camera' | 'sensor' | 'report';
+export type PoiStatusSource = 'sim' | 'camera' | 'replay' | 'sensor' | 'report';
 
 export type PoiStatus = {
   poi_id: string;
