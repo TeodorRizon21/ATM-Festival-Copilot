@@ -54,9 +54,11 @@ type Props = {
   selectedZone?: string | null;
   onStage?: (s: Stage) => void;
   onPerson?: (u: User) => void;
+  /** a tap on the map where there is nothing (closes the bubble) */
+  onBackground?: () => void;
 };
 
-export function FestivalMap({ width, onPoi, selected, types, landmarks = true, onZone, selectedZone, onStage, onPerson }: Props) {
+export function FestivalMap({ width, onPoi, selected, types, landmarks = true, onZone, selectedZone, onStage, onPerson, onBackground }: Props) {
   const { stages, pois, zones, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
@@ -75,7 +77,9 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
         ))}
       </Defs>
 
-      <Terrain />
+      <G onPress={onBackground}>
+        <Terrain />
+      </G>
       {zones.map((z) => (
         <ZoneGround key={z.id} zone={z} selected={selectedZone === z.id} onPress={onZone} />
       ))}

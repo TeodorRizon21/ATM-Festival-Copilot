@@ -52,9 +52,11 @@ type Props = {
   brands?: boolean;
   onStage?: (s: Stage) => void;
   onPerson?: (u: User) => void;
+  /** a tap on the map where there is nothing (closes the bubble) */
+  onBackground?: () => void;
 };
 
-export function FestivalMapArt({ width, onPoi, selected, types, onZone, selectedZone, brands = true, onStage, onPerson }: Props) {
+export function FestivalMapArt({ width, onPoi, selected, types, onZone, selectedZone, brands = true, onStage, onPerson, onBackground }: Props) {
   const { stages, pois, zones, status, sets, locations, users, meId } = useFestival();
   const now = useNow();
   const height = (width * ART_H) / ART_W;
@@ -72,6 +74,8 @@ export function FestivalMapArt({ width, onPoi, selected, types, onZone, selected
     <View style={{ width, height }}>
       <Image source={ART} style={{ position: 'absolute', width, height }} resizeMode="stretch" />
       <Svg width={width} height={height} viewBox={`0 0 ${ART_W} ${ART_H}`} style={{ position: 'absolute' }}>
+        {/* empty ground: under everything, so any tap that misses a spot lands here */}
+        <Rect x={0} y={0} width={ART_W} height={ART_H} fill="#000" fillOpacity={0.001} onPress={onBackground} />
         {/* tap areas: food courts and brand areas, invisible (under the tags so a stall tap wins) */}
         {zones.map((z) => {
           const c = artPt(z.x, z.y);

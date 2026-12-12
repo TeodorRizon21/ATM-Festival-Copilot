@@ -57,6 +57,7 @@ The app no longer shows "Generated with AI" labels (team decision, 13 Dec); ever
 | UI pass: bottom bar on every screen, Home rebuilt (on stage now, folded AI briefing, squad strip, order and rewards), map bubbles where you tap, Rewards in Earn / Spend / Squad (`app/src/app/(tabs)/*`, `components/MapPopup.tsx`, `components/AiBriefing.tsx`, map components) | Code written by Claude Code |
 | Liquid glass: floating glass tab bar, glass map bubbles and controls, glass order pay bar (`components/Glass.tsx`, `app/src/app/(tabs)/*`, `components/MapPopup.tsx`) | Code written by Claude Code |
 | Removed the "Generated with AI" labels from the map and the AI briefing (`app/src/app/(tabs)/map.tsx`, `components/AiBriefing.tsx`) | Code written by Claude Code |
+| Map gestures: pinch to zoom with two fingers, tap empty map to close the bubble (`app/src/app/(tabs)/map.tsx`, map components, root `_layout.tsx`) | Code written by Claude Code |
 
 ## Datasets
 
