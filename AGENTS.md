@@ -15,7 +15,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 
 1. **No real brands, logos, artist names or photos.** Beach, Please!, NIBIRU, UNTOLD etc. are mood inspiration only. All festival data (stages, line-up, people, map) is **fictional**. Only use real brand or artist data if the organizers explicitly provide it.
 2. **No secrets in code or git.** The Anthropic key lives only in Supabase secrets and is used from Edge Functions. Never commit `.env`. The app only gets `EXPO_PUBLIC_SUPABASE_URL` and the publishable key `EXPO_PUBLIC_SUPABASE_KEY`. Never put a service_role / `sb_secret` key in the app. Don't write test passwords into committed files.
-3. **Anything an AI generates for the user is labelled "Generated with AI"** in the UI.
+3. **No "Generated with AI" labels in the UI** (team decision, 13 Dec). AI parts stay recorded in `AI_USAGE.md` (rule 4).
 4. **Every AI-assisted part gets one row in `AI_USAGE.md`** (what, which files, how). Add the row in the same commit.
 5. **Claude calls cost credits:** AI features run only when the user presses a button (see `components/AiBriefing.tsx`). Never call Claude automatically on render or on a timer.
 6. **Don't touch teammates' areas** unless the user says so: `app/src/lib/planner.ts`, `crowd.ts`, `hooks.ts`, `sim.ts` (squad planner and queue approximation), `relive.tsx`, `aftermovie/**`. If you need different behaviour, use mock data or a database-side solution, and tell the user.

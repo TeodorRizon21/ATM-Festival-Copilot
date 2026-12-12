@@ -309,11 +309,6 @@ function ZoomMap({ focus, full, onFull, me, sel, onSel, popup, booths }: ZoomPro
         <Glass radius={12} clear style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
         </Glass>
-        {is3d && (
-          <Glass radius={12} clear tint={C.ai} style={{ position: 'absolute', left: 10, bottom: 40, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Label color={C.ai} style={{ fontSize: 9 }}>Generated with AI</Label>
-          </Glass>
-        )}
       </View>
       {!full && (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, rowGap: 6, justifyContent: 'center' }}>

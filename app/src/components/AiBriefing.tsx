@@ -142,7 +142,7 @@ function Briefing({ data, myName, stale }: { data: PlanExplanation; myName?: str
           </View>
         ))}
 
-      <Label style={{ fontSize: 9, color: C.faint }}>{data.ai ? 'Generated with AI' : 'Built from your plan (AI offline)'}</Label>
+      {!data.ai && <Label style={{ fontSize: 9, color: C.faint }}>Built from your plan (AI offline)</Label>}
     </View>
   );
 }
