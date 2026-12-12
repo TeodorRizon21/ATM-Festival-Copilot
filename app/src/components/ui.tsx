@@ -30,8 +30,8 @@ export function Label({ children, style, color }: { children: ReactNode; style?:
   return <Text style={[styles.label, color ? { color } : undefined, style]}>{children}</Text>;
 }
 
-export function Body({ children, style, dim }: { children: ReactNode; style?: TextStyle; dim?: boolean }) {
-  return <Text style={[styles.body, dim && { color: C.dim }, style]}>{children}</Text>;
+export function Body({ children, style, dim, numberOfLines }: { children: ReactNode; style?: TextStyle; dim?: boolean; numberOfLines?: number }) {
+  return <Text numberOfLines={numberOfLines} style={[styles.body, dim && { color: C.dim }, style]}>{children}</Text>;
 }
 
 export function Card({ children, style, onPress, glow }: { children: ReactNode; style?: ViewStyle; onPress?: () => void; glow?: string }) {
@@ -64,7 +64,7 @@ export function Pill({ text, color = C.accent, filled, onPress, small }: { text:
   );
 }
 
-export function Button({ title, onPress, disabled, kind = 'primary', color = C.accent }: { title: string; onPress: () => void; disabled?: boolean; kind?: 'primary' | 'ghost'; color?: string }) {
+export function Button({ title, onPress, disabled, kind = 'primary', color = C.accent, small }: { title: string; onPress: () => void; disabled?: boolean; kind?: 'primary' | 'ghost'; color?: string; small?: boolean }) {
   const primary = kind === 'primary';
   return (
     <Pressable
@@ -73,9 +73,10 @@ export function Button({ title, onPress, disabled, kind = 'primary', color = C.a
       style={({ pressed }) => [
         styles.button,
         primary ? { backgroundColor: color } : { borderWidth: 1, borderColor: C.borderHi },
+        small && { paddingVertical: 10 },
         (pressed || disabled) && { opacity: 0.55 },
       ]}>
-      <Text style={[styles.buttonText, { color: primary ? C.accentInk : C.text }]}>{title}</Text>
+      <Text style={[styles.buttonText, { color: primary ? C.accentInk : C.text }, small && { fontSize: 12 }]}>{title}</Text>
     </Pressable>
   );
 }

@@ -9,8 +9,10 @@ import { FriendPill, ago, friendStatus, nearest } from '@/components/People';
 import { useFestival } from '@/store/festival';
 import { C, F, S } from '@/lib/theme';
 import { fmt, setStart } from '@/lib/time';
+import { useTabSpace } from '@/components/Glass';
 
 export default function UserProfileScreen() {
+  const tabSpace = useTabSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { users, squads, picks, sets, stages, pois, locations, friendships, meId, addToSquad, removeFriend } = useFestival();
   const user = users.find((u) => u.id === id);
@@ -38,7 +40,7 @@ export default function UserProfileScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
         <Header back label={isMe ? 'Your profile' : 'Profile'} title={user.name} accent={user.avatar_color} />
 
         <Card glow={user.avatar_color} style={{ flexDirection: 'row', alignItems: 'center', gap: S.lg }}>

@@ -15,10 +15,12 @@ import { orderStage, slotsFor } from '@/lib/ordering';
 import { fmt } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import type { Order, Poi } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 const DELAYS = [0, 5, 10, 15];
 
 export default function VendorScreen() {
+  const tabSpace = useTabSpace();
   const pois = useFestival((s) => s.pois);
   const venues = pois.filter((p) => (p.type === 'food' || p.type === 'bar') && p.menu.length > 0).sort((a, b) => (a.type === b.type ? 0 : a.type === 'food' ? -1 : 1));
   const [poiId, setPoiId] = useState(venues[0]?.id);
@@ -26,7 +28,7 @@ export default function VendorScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }} keyboardShouldPersistTaps="handled">
         <Shard color={C.gold} size={110} style={{ top: -20, right: -20 }} />
         <Header back label="Demo · be a stall or a bar" title="Vendor mode" accent={C.gold} />
 

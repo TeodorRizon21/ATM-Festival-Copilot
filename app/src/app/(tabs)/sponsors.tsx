@@ -13,6 +13,7 @@ import { useBrands } from '@/store/brands';
 import { fmt, fmtRange } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import type { Brand } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 const CHART_BUCKETS = 12; // last 6 hours
 const CHART_H = 84;
@@ -21,6 +22,7 @@ const eur = (v: number) => `€${v < 10 ? v.toFixed(2) : Math.round(v).toLocaleS
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export default function SponsorsScreen() {
+  const tabSpace = useTabSpace();
   const { status, brands, events, load, resetDemo } = useBrands();
   const now = useNow();
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function SponsorsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
         <Header back label="Sponsor insights" title="Brand ROI" accent={C.gold} right={<LiveBadge />} />
         {status === 'missing' && <Body dim>Brand drops need the database update (migration brand_drops) first.</Body>}
 

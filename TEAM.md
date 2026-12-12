@@ -48,7 +48,7 @@ Shared (announce before changing): `app/src/store/festival.ts`, `app/src/lib/typ
 
 ### Person 3: dashboard + aftermovie + business
 1. Test the **Org** tab on a phone: Play, +15', the scenarios. Watch the map and the plan change on the other phones.
-2. **Relive** (`relive.tsx`): upload clips (expo-image-picker) to the `clips` bucket plus a row in the `clips` table, then show the aftermovie (expo-video) with the **"Generated with AI"** label.
+2. **Relive** (`relive.tsx`): upload clips (expo-image-picker) to the `clips` bucket plus a row in the `clips` table, then show the aftermovie (expo-video).
 3. `aftermovie/` pipeline (Python + ffmpeg + librosa; it runs on the captain's laptop, where they're installed): download the clips → extract frames → Claude scores the clips and writes captions → beat-synced cut, 9:16 → upload to the `aftermovies` bucket plus a table row.
 4. In parallel: business model, numbers, pitch, slides. **You present.**
 

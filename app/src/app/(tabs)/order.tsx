@@ -17,10 +17,12 @@ import { canCancel, kitchenLoad, orderStage, slotsFor, type Slot, type Stage } f
 import { fmt } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import type { Order } from '@/lib/types';
+import { Glass, useTabSpace } from '@/components/Glass';
 
 type Kind = 'food' | 'bar';
 
 export default function OrderScreen() {
+  const tabSpace = useTabSpace();
   const params = useLocalSearchParams<{ poi?: string }>();
   const { pois, status, meId, orders, sets, addPoints } = useFestival();
   const { tokens, orderFood, buyDrinks } = useWallet();
@@ -130,7 +132,7 @@ export default function OrderScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: items.length ? 230 : 100 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: items.length ? tabSpace + 170 : tabSpace }}>
         <Shard color={C.gold} size={110} style={{ top: -20, right: -20 }} />
         <Header back label="Skip the queue" title="Order" accent={C.gold} />
 
@@ -235,27 +237,28 @@ export default function OrderScreen() {
               </Card>
             )}
             {(poi.pickup_delay ?? 0) > 0 && <Label color={C.mid}>{`Running ${poi.pickup_delay} min late · times below include it`}</Label>}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+            {/* one swipeable row of times instead of a tall grid */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.lg }} contentContainerStyle={{ gap: S.sm, paddingHorizontal: S.lg }}>
               {slots.map((s) => (
                 <SlotChip key={s.min} slot={s} selected={chosen === s.min} plan={planSlots.get(s.min)} onPress={() => setSlot(s.min)} />
               ))}
-            </View>
+            </ScrollView>
             <Body dim style={{ fontSize: 12 }}>
-              {`Cooked ${poi.prep_min ?? 8} min before your time, so it's fresh. Collect it from the app shelf with your code. Cancel for a full refund until cooking starts.`}
+              {`Cooked fresh ${poi.prep_min ?? 8} min before your time. Show your code at the app shelf. Free to cancel until cooking starts.`}
             </Body>
           </View>
         )}
       </ScrollView>
 
       {items.length > 0 && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: S.lg, backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border, gap: S.sm }}>
+        <Glass radius={26} tint={short ? C.high : C.accent} style={{ position: 'absolute', left: S.md, right: S.md, bottom: tabSpace - 12, padding: S.md, gap: S.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Label>{`${count} ${count === 1 ? 'item' : 'items'} · ${poi?.name ?? ''}${kind === 'food' && chosen != null ? ` · ${fmt(chosen)}` : ''}`}</Label>
             <Display size={28} color={short ? C.high : C.accent}>{`${fmtCredits(total)} cr`}</Display>
           </View>
           <Button title={payTitle} onPress={submit} disabled={sending || (kind === 'food' && chosen == null && !short)} color={short ? C.nice : C.accent} />
           {kind === 'food' && <Label style={{ fontSize: 9, textAlign: 'center', color: C.faint }}>+20 pts per app order</Label>}
-        </View>
+        </Glass>
       )}
     </SafeAreaView>
   );
@@ -283,7 +286,7 @@ function SlotChip({ slot, selected, plan, onPress }: { slot: Slot; selected: boo
         onPress();
       }}
       style={{
-        width: '31%',
+        width: 84,
         paddingVertical: 8,
         alignItems: 'center',
         borderRadius: R.md,

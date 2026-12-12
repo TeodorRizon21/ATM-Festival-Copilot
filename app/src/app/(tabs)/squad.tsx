@@ -15,10 +15,12 @@ import { ago, nearest, openProfile } from '@/components/People';
 import { C, F, R, S } from '@/lib/theme';
 import { fmt } from '@/lib/time';
 import type { Message, Poi, Stage, User } from '@/lib/types';
+import { Glass, useKeyboardOpen, useTabSpace } from '@/components/Glass';
 
 const QUICK = ['On my way 🏃', 'At the bar 🍺', 'Front left of the stage', 'Going to the toilet', 'Phone at 10% 🔋', 'Lost, where are you? 🆘'];
 
 export default function SquadTab() {
+  const tabSpace = useTabSpace();
   const me = useMe();
   const { squads, users, messages, outbox, reads, online, deadZone, setDeadZone, markRead } = useFestival();
   const squad = squads.find((s) => s.id === me?.squad_id);
@@ -35,7 +37,7 @@ export default function SquadTab() {
   if (!me || !squad) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }} keyboardShouldPersistTaps="handled">
           <TopBar label="No squad yet" title="Your squad" />
           <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 15, lineHeight: 21 }}>
             Create a squad or join one with a code. Then this is where you message everyone, even with bad signal.
@@ -141,7 +143,7 @@ function IconButton({ icon, color, active, label, onPress }: { icon: React.Compo
   );
 }
 
-/** Where everyone was last seen, from their last location update. */
+/** Where everyone was last seen, from their last location update. Tap: the map opens on them. */
 function LastSeen({ members, now }: { members: User[]; now: number }) {
   const { locations, stages, pois } = useFestival();
   if (members.length === 0) return null;
@@ -150,7 +152,8 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
       {members.map((u) => {
         const loc = locations[u.id];
         return (
-          <Pressable key={u.id} onPress={() => openProfile(u.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
+          <Glass key={u.id} radius={R.pill} interactive tint={u.avatar_color}>
+          <Pressable onPress={() => (loc ? router.push({ pathname: '/map', params: { person: u.id } }) : openProfile(u.id))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
             <Avatar name={u.name} color={u.avatar_color} size={26} ring={C.card} />
             <View>
               <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 12 }}>{u.name}</Text>
@@ -159,6 +162,7 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
               </Text>
             </View>
           </Pressable>
+          </Glass>
         );
       })}
     </ScrollView>
@@ -186,13 +190,13 @@ function Bubble({ m, mine, author, showAuthor, waiting, seen, showSeen }: { m: M
 
   if (m.kind === 'alert') {
     return (
-      <View style={{ backgroundColor: '#E24CF81F', borderColor: C.ai, borderWidth: 1, borderRadius: R.md, padding: S.md, gap: 4, marginVertical: 4 }}>
+      <Glass radius={R.md} tint={C.ai} style={{ borderColor: C.ai + 'AA', padding: S.md, gap: 4, marginVertical: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Ionicons name="megaphone" size={14} color={C.ai} />
           <Label color={C.ai}>Festival alert · {time}</Label>
         </View>
         <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 15, lineHeight: 21 }}>{m.body}</Text>
-      </View>
+      </Glass>
     );
   }
 
@@ -270,6 +274,9 @@ function Composer() {
   const { sendMessage, pois, clock } = useFestival();
   const [text, setText] = useState('');
   const [meet, setMeet] = useState(false);
+  // sits right above the floating tab bar; drops down when the keyboard hides the bar
+  const tabSpace = useTabSpace();
+  const keyboard = useKeyboardOpen();
 
   const send = (draft: Parameters<typeof sendMessage>[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -280,7 +287,7 @@ function Composer() {
   const base = Math.ceil(clock.now_min / 5) * 5;
 
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface, paddingTop: S.sm, paddingBottom: S.sm, gap: S.sm }}>
+    <View style={{ borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface, paddingTop: S.sm, paddingBottom: keyboard ? S.sm : tabSpace - 12, gap: S.sm }}>
       {meet ? (
         <MeetPicker
           spots={spots}

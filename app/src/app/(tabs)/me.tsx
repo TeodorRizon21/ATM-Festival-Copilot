@@ -8,8 +8,10 @@ import { useGpsStatus } from '@/components/LiveLocation';
 import { useLocation } from '@/store/location';
 import { friendLists, pointsBalance, useFestival, useMe } from '@/store/festival';
 import { C, F, S } from '@/lib/theme';
+import { useTabSpace } from '@/components/Glass';
 
 export default function MeScreen() {
+  const tabSpace = useTabSpace();
   const me = useMe();
   const { points, friendships, users, authEmail, signOut, resetIntro } = useFestival();
   if (!me) return null;
@@ -18,7 +20,7 @@ export default function MeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
         <Shard color={C.pink} size={100} style={{ top: -10, right: -10 }} />
         <Header label="Your account" title="Me" accent={C.pink} />
 

@@ -3,10 +3,10 @@ import { Animated, Easing, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFestival, friendLists, unreadCount } from '@/store/festival';
 import { C, F } from '@/lib/theme';
 import { LiveLocation } from '@/components/LiveLocation';
+import { Glass, TAB_H, useTabBottom } from '@/components/Glass';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[] = [
@@ -16,9 +16,11 @@ const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[]
   { name: 'squad', title: 'Squad', icon: 'people', iconOff: 'people-outline' },
   { name: 'me', title: 'Me', icon: 'person-circle', iconOff: 'person-circle-outline' },
 ];
+// Screens you reach from a tab live in the tab group too, so the bottom bar never disappears.
+const HIDDEN = ['order', 'wallet', 'rewards', 'booth', 'sponsors', 'vendor', 'organizer', 'profile', 'squad-manage', 'user/[id]'];
 
 export default function TabsLayout() {
-  const insets = useSafeAreaInsets();
+  const bottom = useTabBottom();
   const requests = useFestival((s) => friendLists(s.friendships, s.users, s.meId).incoming.length);
   const unread = useFestival((s) => unreadCount(s.messages, s.reads, s.meId, s.users.find((u) => u.id === s.meId)?.squad_id));
   const badge = requests + unread;
@@ -26,11 +28,31 @@ export default function TabsLayout() {
     <>
     <LiveLocation />
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true, // keep the chat composer right above the keyboard
         sceneStyle: { backgroundColor: C.bg },
-        tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.border, height: 62 + insets.bottom, paddingTop: 6 },
+        // a floating liquid-glass pill: content scrolls under it
+        tabBarStyle: {
+          position: 'absolute',
+          left: 14,
+          right: 14,
+          bottom,
+          height: TAB_H,
+          paddingTop: 8,
+          paddingBottom: 8,
+          borderRadius: TAB_H / 2,
+          borderTopWidth: 0,
+          backgroundColor: 'transparent',
+          elevation: 0,
+          shadowColor: '#000',
+          shadowOpacity: 0.5,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 8 },
+        },
+        tabBarBackground: () => <Glass radius={TAB_H / 2} interactive style={{ flex: 1 }} />,
+        tabBarItemStyle: { paddingTop: 0 },
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.faint,
         tabBarLabelStyle: { fontFamily: F.black, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' },
@@ -50,6 +72,9 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? t.icon : t.iconOff} color={color as string} focused={focused} />,
           }}
         />
+      ))}
+      {HIDDEN.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
       ))}
     </Tabs>
     </>
@@ -71,20 +96,22 @@ function slideFade({ current }: Progress) {
   };
 }
 
-/** Active icon pops up with a spring and gets a neon glow pill behind it. */
+/** Active icon pops up with a spring and gets a neon glow pill behind it and its label. */
 function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
   const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     Animated.spring(v, { toValue: focused ? 1 : 0, friction: 5, tension: 180, useNativeDriver: true }).start();
   }, [focused, v]);
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', width: 52, height: 30 }}>
+    <View style={{ alignItems: 'center', justifyContent: 'center', width: 52, height: 30, overflow: 'visible' }}>
+      {/* the highlight wraps the icon and its label */}
       <Animated.View
         style={{
           position: 'absolute',
-          width: 52,
-          height: 30,
-          borderRadius: 15,
+          top: -5,
+          width: 64,
+          height: 50,
+          borderRadius: 18,
           backgroundColor: '#39FF881F',
           opacity: v,
           transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
