@@ -58,6 +58,7 @@ The app no longer shows "Generated with AI" labels (team decision, 13 Dec); ever
 | Liquid glass: floating glass tab bar, glass map bubbles and controls, glass order pay bar (`components/Glass.tsx`, `app/src/app/(tabs)/*`, `components/MapPopup.tsx`) | Code written by Claude Code |
 | Removed the "Generated with AI" labels from the map and the AI briefing (`app/src/app/(tabs)/map.tsx`, `components/AiBriefing.tsx`) | Code written by Claude Code |
 | Map gestures: pinch to zoom with two fingers, tap empty map to close the bubble (`app/src/app/(tabs)/map.tsx`, map components, root `_layout.tsx`) | Code written by Claude Code |
+| New opening animation: stage lights, pin drop with sunrise, wordmark slide, equalizer while loading (`app/src/components/AnimatedSplash.tsx`) | Code written by Claude Code |
 
 ## Datasets
 
