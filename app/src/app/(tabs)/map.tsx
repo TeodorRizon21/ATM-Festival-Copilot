@@ -1,143 +1,113 @@
+// Live map: the festival with live queues. Tap a bar, stall, booth, stage or friend and a bubble opens right there.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap, LANDMARK_KEY, MAP_H, MAP_W } from '@/components/FestivalMap';
-import { ART_H, ART_W, FestivalMapArt, artPt } from '@/components/FestivalMapArt';
-import { Body, Button, Card, Display, Header, Label, LiveDot, Pill, Shard } from '@/components/ui';
+import { ART_H, ART_W, BOOTH_Z, FestivalMapArt, PIN_Z, TAG_Z, artPt, stageAnchor } from '@/components/FestivalMapArt';
+import { MapPopup, selKey, type MapSel } from '@/components/MapPopup';
+import { Display, Header, Label, LiveDot, Pill, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { useLocation } from '@/store/location';
 import { useGpsStatus } from '@/components/LiveLocation';
-import { QueueSourceBadge } from '@/components/QueueSourceBadge';
-import { useNow, useSquad } from '@/lib/hooks';
-import { DropCard } from '@/components/brands/DropCard';
+import { useNow } from '@/lib/hooks';
 import { CheckInSheet } from '@/components/brands/CheckInSheet';
-import { useDrops } from '@/components/brands/useDrops';
 import { useBrands } from '@/store/brands';
 import type { Drop } from '@/lib/brands';
 import { bestStop } from '@/lib/planner';
-import { computeStatus, level, walkMin } from '@/lib/crowd';
-import { supabase } from '@/lib/supabase';
+import { level } from '@/lib/crowd';
 import { fmt } from '@/lib/time';
-import { C, F, S } from '@/lib/theme';
-import type { Poi, Zone } from '@/lib/types';
+import { C, F, R, S } from '@/lib/theme';
+import type { Activation, Poi } from '@/lib/types';
 
 const TYPE_LABEL: Record<Poi['type'], string> = { bar: 'Bar', toilet: 'Toilets', food: 'Food', meet: 'Meeting point' };
 
 export default function LiveScreen() {
-  const { pois, status, locations, meId } = useFestival();
+  const { pois, status, locations, meId, users, zones } = useFestival();
   const now = useNow();
-  const [sel, setSel] = useState<Poi | null>(null);
-  const [zone, setZone] = useState<Zone | null>(null);
-  // opened from a chat meet-up pin: select that spot
-  // opened from Rewards ("Show on map"): select that brand booth's area
-  const { poi: poiParam, activation } = useLocalSearchParams<{ poi?: string; activation?: string }>();
-  const zones = useFestival((s) => s.zones);
+  const [sel, setSel] = useState<MapSel | null>(null);
+  const [checkIn, setCheckIn] = useState<Drop | null>(null);
+  const [full, setFull] = useState(false);
+  // opened from elsewhere: a chat meet-up pin (poi), a Rewards booth (activation), Home's squad strip (person)
+  const { poi: poiParam, activation, person } = useLocalSearchParams<{ poi?: string; activation?: string; person?: string }>();
   const booths = useBrands((s) => s.activations);
   const [focus, setFocus] = useState(0);
+  const pick = (s: MapSel, centre = false) => {
+    Haptics.selectionAsync();
+    setSel(s);
+    if (centre) setFocus((f) => f + 1);
+  };
   useEffect(() => {
     const p = poiParam && pois.find((x) => x.id === poiParam);
-    if (p) {
-      setSel(p);
-      setZone(null);
-      setFocus((f) => f + 1);
-    }
-  }, [poiParam, pois]);
+    if (p) pick({ kind: 'poi', poi: p }, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poiParam, pois.length]);
   useEffect(() => {
     const zid = activation && booths.find((a) => a.id === activation)?.zone_id;
     const z = zid && zones.find((x) => x.id === zid);
-    if (z) {
-      setZone(z);
-      setSel(null);
-      setFocus((f) => f + 1);
-    }
-  }, [activation, booths, zones]);
-  const pickPoi = (p: Poi) => {
-    Haptics.selectionAsync();
-    setSel(p);
-    setZone(null);
-  };
+    if (z) pick({ kind: 'zone', zone: z }, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activation, booths.length, zones.length]);
+  useEffect(() => {
+    const u = person && users.find((x) => x.id === person);
+    if (u) pick({ kind: 'person', user: u }, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [person, users.length]);
+
   const me = (meId && locations[meId]) || { x: 500, y: 800 };
-  const [full, setFull] = useState(false);
-  const mapProps = {
-    focus,
-    me,
-    selected: sel,
-    onPoi: pickPoi,
-    zone,
-    onZone: (z: Zone) => {
-      Haptics.selectionAsync();
-      setZone(z);
-      setSel(null);
-    },
-  };
+  const popup = sel && (
+    <MapPopup sel={sel} from={me} onClose={() => setSel(null)} onPoi={(p) => pick({ kind: 'poi', poi: p })} onCheckIn={setCheckIn} />
+  );
+  const mapProps = { focus, me, sel, onSel: pick, popup, booths };
   const statusMap = useMemo(() => new Map(Object.entries(status)), [status]);
-  const best = (['bar', 'toilet', 'food'] as const).map((t) => ({ type: t, poi: bestStop(me, pois, statusMap, [t]) }));
+  const best = (['bar', 'food', 'toilet'] as const).map((t) => ({ type: t, poi: bestStop(me, pois, statusMap, [t]) }));
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 40 }}>
         <Shard color={C.ai} size={90} style={{ top: -20, right: -20 }} />
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
         <ZoomMap {...mapProps} onFull={() => setFull(true)} />
 
-        <GpsLine selected={sel} />
+        <GpsLine selected={sel?.kind === 'poi' ? sel.poi : null} />
 
-        {sel && <PoiCard poi={sel} from={me} />}
-        {zone && <ZoneCard zone={zone} from={me} onPoi={pickPoi} />}
-
-        <Label style={{ marginTop: S.sm }}>Best right now · queue + walk</Label>
-        {best.map(({ type, poi }) => {
-          if (!poi) return null;
-          const nowW = status[poi.id]?.queue_min ?? 0;
-          const soon = status[poi.id]?.predicted_15 ?? 0;
-          return (
-            <Card key={type} onPress={() => setSel(poi)} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ gap: 2, flexShrink: 1 }}>
-                <Label>{TYPE_LABEL[type]}</Label>
-                <Display size={24}>{poi.name}</Display>
-                <QueueSourceBadge poiId={poi.id} />
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Display size={28} color={C[level(nowW)]}>{Math.round(nowW)}′</Display>
-                <Label style={{ fontSize: 9 }}>
-                  in 15′ → <Text style={{ color: C[level(soon)] }}>{Math.round(soon)}′</Text>
-                </Label>
-              </View>
-            </Card>
-          );
-        })}
+        {/* shortest queue + walk for each kind, one compact card */}
+        <View style={{ gap: S.sm }}>
+          <Label>Best right now · queue + walk</Label>
+          <View style={{ borderRadius: R.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, overflow: 'hidden' }}>
+            {best.map(({ type, poi }, i) => {
+              if (!poi) return null;
+              const w = status[poi.id]?.queue_min ?? 0;
+              const soon = status[poi.id]?.predicted_15 ?? 0;
+              return (
+                <Pressable
+                  key={type}
+                  onPress={() => pick({ kind: 'poi', poi }, true)}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10, paddingHorizontal: S.md, borderTopWidth: i ? 1 : 0, borderTopColor: C.border, backgroundColor: pressed ? C.cardHi : undefined })}>
+                  <Label style={{ width: 54, fontSize: 9 }}>{TYPE_LABEL[type]}</Label>
+                  <Text style={{ flex: 1, color: C.text, fontFamily: F.bold, fontSize: 15 }} numberOfLines={1}>{poi.name}</Text>
+                  <Display size={22} color={C[level(w)]} style={{ lineHeight: 28 }}>{`${Math.round(w)}′`}</Display>
+                  <Text style={{ width: 52, textAlign: 'right', color: C.dim, fontFamily: F.medium, fontSize: 11 }}>
+                    15′ → <Text style={{ color: C[level(soon)] }}>{Math.round(soon)}′</Text>
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       </ScrollView>
 
-      {/* full screen: the map fills the phone, the tapped spot's card slides over its bottom */}
+      {/* full screen: the map fills the phone, the bubble opens where you tap, like inline */}
       <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
         <FullMap>
           <ZoomMap {...mapProps} full onFull={() => setFull(false)} />
-          {(sel || zone) && (
-            <View style={{ position: 'absolute', left: S.sm, right: S.sm, bottom: S.sm, maxHeight: '48%' }}>
-              <ScrollView contentContainerStyle={{ gap: S.sm }}>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Pill
-                    small
-                    text="Close ✕"
-                    color={C.text}
-                    onPress={() => {
-                      setSel(null);
-                      setZone(null);
-                    }}
-                  />
-                </View>
-                {sel && <PoiCard poi={sel} from={me} />}
-                {zone && <ZoneCard zone={zone} from={me} onPoi={pickPoi} />}
-              </ScrollView>
-            </View>
-          )}
         </FullMap>
       </Modal>
+      <CheckInSheet drop={checkIn} onClose={() => setCheckIn(null)} />
     </SafeAreaView>
   );
 }
@@ -148,136 +118,17 @@ function FullMap({ children }: { children: React.ReactNode }) {
   return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + S.sm, paddingBottom: insets.bottom + S.sm, paddingHorizontal: S.sm }}>{children}</View>;
 }
 
-function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
-  const st = useFestival((s) => s.status[poi.id]);
-  const addPoints = useFestival((s) => s.addPoints);
-  const stage = useFestival((s) => s.stages.find((x) => x.id === poi.stage_id));
-  const zone = useFestival((s) => s.zones.find((x) => x.id === poi.zone_id));
-  const lastReport = useRef(0);
-  const now = st?.queue_min ?? 0;
-  const soon = st?.predicted_15 ?? 0;
-  const trend = soon > now + 2 ? 'Getting busier · go now' : soon < now - 2 ? 'Clearing up · wait a bit' : 'Steady';
-
-  // Crowd-sourced report: nudges the live estimate and earns points.
-  const report = async (kind: 'short' | 'long') => {
-    if (Date.now() - lastReport.current < 60_000) {
-      Alert.alert('Thanks!', 'You already reported this queue a moment ago.');
-      return;
-    }
-    lastReport.current = Date.now();
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const s = useFestival.getState();
-    const target = kind === 'short' ? poi.service_per_min * 2 : poi.service_per_min * 15;
-    const occ = Math.round(((st?.occupancy ?? 0) + target) / 2);
-    await supabase
-      .from('poi_status')
-      .upsert({ ...computeStatus(poi, occ, s.clock.now_min, { sets: s.sets, stages: s.stages, pois: s.pois }), updated_at: new Date().toISOString() });
-    await addPoints(10, `Queue report · ${poi.name}`);
-  };
-
-  return (
-    <Card glow={poi.type === 'meet' ? C.squad : C[level(now)]} style={{ gap: S.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
-        <Label>{[TYPE_LABEL[poi.type], stage && `at ${stage.name}`, zone && `in ${zone.name}`].filter(Boolean).join(' · ')}</Label>
-        <QueueSourceBadge poiId={poi.id} />
-      </View>
-      <Display size={32}>{poi.name}</Display>
-      {poi.type !== 'meet' ? (
-        <>
-          <View style={{ flexDirection: 'row', gap: S.lg }}>
-            <View>
-              <Label style={{ fontSize: 9 }}>Queue now</Label>
-              <Display size={36} color={C[level(now)]}>{Math.round(now)} min</Display>
-            </View>
-            <View>
-              <Label style={{ fontSize: 9 }}>In 15 min</Label>
-              <Display size={36} color={C[level(soon)]}>{Math.round(soon)} min</Display>
-            </View>
-          </View>
-          <Body dim>
-            {trend} · {Math.round(walkMin(from, poi))} min walk
-          </Body>
-          {poi.menu.length > 0 && (
-            <Button title={poi.type === 'bar' ? 'Prepay a drink · skip paying' : 'Order ahead · pick up, no queue'} onPress={() => router.push({ pathname: '/order', params: { poi: poi.id } })} />
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' }}>
-            <Label color={C.gold}>Report queue +10 pts</Label>
-            <Pill small text="Short" color={C.low} onPress={() => report('short')} />
-            <Pill small text="Long" color={C.high} onPress={() => report('long')} />
-          </View>
-        </>
-      ) : (
-        <Body dim>Squad meeting point · {Math.round(walkMin(from, poi))} min walk</Body>
-      )}
-    </Card>
-  );
-}
-
-/** Food court: its stalls with live queues. Brand area: its brand drop (verified check-in with the booth code,
- *  x2 while quiet, squad bonus); the simple +50 check-in only if brand drops can't load. */
-function ZoneCard({ zone, from, onPoi }: { zone: Zone; from: { x: number; y: number }; onPoi: (p: Poi) => void }) {
-  const { pois, status, points, meId, addPoints } = useFestival();
-  const { drops } = useDrops();
-  const reason = `Visited ${zone.name}`;
-  const checkedIn = points.some((p) => p.user_id === meId && p.reason === reason);
-  const stalls = pois.filter((p) => p.zone_id === zone.id);
-  const drop = drops.find((d) => d.activation.zone_id === zone.id);
-
-  if (zone.kind === 'brand') {
-    if (drop) return <BrandZoneDrop drop={drop} />;
-    return (
-      <Card glow={zone.color} style={{ gap: S.sm }}>
-        <Label color={zone.color}>Brand area · {zone.sponsor} (fictional sponsor)</Label>
-        <Display size={32}>{zone.name}</Display>
-        <Body dim>
-          {zone.blurb} · {Math.round(walkMin(from, zone))} min walk
-        </Body>
-        {checkedIn ? (
-          <Label color={C.gold}>Checked in · +50 pts added</Label>
-        ) : (
-          <Button
-            title="I'm here · check in for +50 pts"
-            color={C.gold}
-            onPress={async () => {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              await addPoints(50, reason, zone.sponsor);
-            }}
-          />
-        )}
-      </Card>
-    );
+/** Where the bubble points to, in the coordinates of the map being shown (picture for 3D, site for 2D). */
+function anchorOf(sel: MapSel, is3d: boolean, booths: Activation[], locations: Record<string, { x: number; y: number }>) {
+  if (sel.kind === 'poi') return is3d ? artPt(sel.poi.x, sel.poi.y, TAG_Z[sel.poi.type]) : { x: sel.poi.x, y: sel.poi.y - 34 };
+  if (sel.kind === 'stage') return is3d ? stageAnchor(sel.stage) : { x: sel.stage.x, y: sel.stage.y - 46 };
+  if (sel.kind === 'person') {
+    const l = locations[sel.user.id] ?? { x: 500, y: 800 };
+    return is3d ? artPt(l.x, l.y, PIN_Z) : { x: l.x, y: l.y - 26 };
   }
-  return (
-    <Card glow={zone.color} style={{ gap: S.sm }}>
-      <Label color={zone.color}>Food court · {stalls.length} stalls · {Math.round(walkMin(from, zone))} min walk</Label>
-      <Display size={32}>{zone.name}</Display>
-      <Body dim>{zone.blurb}</Body>
-      {stalls.map((p) => {
-        const wait = status[p.id]?.queue_min ?? 0;
-        return (
-          <Pressable key={p.id} onPress={() => onPoi(p)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: S.xs }}>
-            <Body>{p.name}</Body>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
-              <Display size={22} color={C[level(wait)]}>{Math.round(wait)}′</Display>
-              {p.menu.length > 0 && <Pill small text="Order" onPress={() => router.push({ pathname: '/order', params: { poi: p.id } })} />}
-            </View>
-          </Pressable>
-        );
-      })}
-    </Card>
-  );
-}
-
-/** A brand area's drop card, with the booth-code sheet. */
-function BrandZoneDrop({ drop }: { drop: Drop }) {
-  const squad = useSquad();
-  const [checkIn, setCheckIn] = useState<Drop | null>(null);
-  return (
-    <>
-      <DropCard drop={drop} squad={squad} onCheckIn={setCheckIn} />
-      <CheckInSheet drop={checkIn} onClose={() => setCheckIn(null)} />
-    </>
-  );
+  const b = booths.find((a) => a.zone_id === sel.zone.id);
+  if (is3d) return b ? artPt(b.x, b.y, BOOTH_Z) : artPt(sel.zone.x, sel.zone.y);
+  return { x: sel.zone.x, y: sel.zone.y - sel.zone.h / 2 };
 }
 
 const FILTERS: { key: string; label: string; types?: Poi['type'][]; brands?: boolean }[] = [
@@ -290,20 +141,27 @@ const FILTERS: { key: string; label: string; types?: Poi['type'][]; brands?: boo
 const ZOOMS = [1, 1.7, 2.6];
 
 type ZoomProps = {
-  /** bumps when something outside asks to centre on the selected spot or area */
+  /** bumps when something outside asks to centre on the selection */
   focus: number;
   /** fills the phone (inside the full-screen view) */
   full?: boolean;
   onFull: () => void;
   me: { x: number; y: number };
-  selected: Poi | null;
-  onPoi: (p: Poi) => void;
-  zone: Zone | null;
-  onZone: (z: Zone) => void;
+  sel: MapSel | null;
+  onSel: (s: MapSel) => void;
+  /** the bubble for the selection, drawn on the map right above what was tapped */
+  popup: React.ReactNode;
+  booths: Activation[];
 };
 
 /** Pannable, zoomable map in a fixed frame, with a 2D/3D switch, filters, zoom buttons and a legend. */
-function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: ZoomProps) {
+function ZoomMap({ focus, full, onFull, me, sel, onSel, popup, booths }: ZoomProps) {
+  const locations = useFestival((s) => s.locations);
+  const selected = sel?.kind === 'poi' ? sel.poi : null;
+  const zone = sel?.kind === 'zone' ? sel.zone : null;
+  const onPoi = (p: Poi) => onSel({ kind: 'poi', poi: p });
+  const onZone = (z: import('@/lib/types').Zone) => onSel({ kind: 'zone', zone: z });
+  const [ph, setPh] = useState(0);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [is3d, setIs3d] = useState(true);
@@ -321,16 +179,42 @@ function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: Zoo
   const active = FILTERS.find((f) => f.key === filter);
   const types = active?.types;
 
-  // keep "me" (or the selected spot) in view when zooming or switching view
+  const anchor = sel ? anchorOf(sel, is3d, booths, locations) : null;
+  // the bubble: above the spot when it fits, otherwise below; kept inside the map
+  const popW = Math.min(300, frameW - 20);
+  let bubble: React.ReactNode = null;
+  let bubbleTop = 0;
+  if (popup && anchor) {
+    const px = (anchor.x / baseW) * mapW;
+    const py = (anchor.y / baseH) * mapH;
+    // the 3D stage label floats above its anchor: lift the bubble over it
+    const gap = 18 + (is3d && sel?.kind === 'stage' ? 36 : 0);
+    const above = py - gap - ph >= 6 || py > mapH / 2;
+    const top = Math.max(6, Math.min(mapH - ph - 6, above ? py - gap - ph : py + gap));
+    bubbleTop = top;
+    const left = Math.max(6, Math.min(mapW - popW - 6, px - popW / 2));
+    bubble = (
+      <View onLayout={(e) => setPh(e.nativeEvent.layout.height)} style={{ position: 'absolute', left, top, width: popW, opacity: ph ? 1 : 0 }}>
+        {popup}
+      </View>
+    );
+  }
+
+  // keep "me" (or the selection, with room above it for the bubble) in view when zooming, switching or selecting
+  const lastKey = useRef('');
   useEffect(() => {
-    const target = selected ?? zone ?? me;
-    const p = is3d ? artPt(target.x, target.y) : target;
+    // closing a bubble leaves the map where it is
+    const closed = !sel && lastKey.current !== '';
+    lastKey.current = selKey(sel);
+    if (closed) return;
+    const p = anchor ?? (is3d ? artPt(me.x, me.y) : me);
     const x = (p.x / baseW) * mapW - frameW / 2;
-    const y = (p.y / baseH) * mapH - frameH / 2;
+    // with a bubble: its top edge just under the frame's top; otherwise the point in the middle
+    const y = anchor ? (ph ? bubbleTop - 8 : (p.y / baseH) * mapH - frameH * 0.7) : (p.y / baseH) * mapH - frameH / 2;
     h.current?.scrollTo({ x: Math.max(0, x), animated: true });
     v.current?.scrollTo({ y: Math.max(0, y), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, is3d, focus]);
+  }, [zoom, is3d, focus, selKey(sel), ph]);
 
   return (
     <View style={{ gap: S.sm }}>
@@ -355,14 +239,37 @@ function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: Zoo
       <View style={{ height: frameH, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: C.border, backgroundColor: '#0A0C0A' }}>
         <ScrollView ref={h} horizontal nestedScrollEnabled bounces={false} showsHorizontalScrollIndicator={false}>
           <ScrollView ref={v} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={{ width: mapW }}>
-            {is3d ? (
-              <FestivalMapArt width={mapW} onPoi={onPoi} selected={selected?.id} types={types} brands={active?.brands} onZone={onZone} selectedZone={zone?.id} />
-            ) : (
-              <FestivalMap width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
-            )}
+            <View style={{ width: mapW, height: mapH }}>
+              {is3d ? (
+                <FestivalMapArt
+                  width={mapW}
+                  onPoi={onPoi}
+                  selected={selected?.id}
+                  types={types}
+                  brands={active?.brands}
+                  onZone={onZone}
+                  selectedZone={zone?.id}
+                  onStage={(st) => onSel({ kind: 'stage', stage: st })}
+                  onPerson={(u) => onSel({ kind: 'person', user: u })}
+                />
+              ) : (
+                <FestivalMap
+                  width={mapW}
+                  onPoi={onPoi}
+                  selected={selected?.id}
+                  types={types}
+                  onZone={onZone}
+                  selectedZone={zone?.id}
+                  onStage={(st) => onSel({ kind: 'stage', stage: st })}
+                  onPerson={(u) => onSel({ kind: 'person', user: u })}
+                />
+              )}
+              {bubble}
+            </View>
           </ScrollView>
         </ScrollView>
-        <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
+        {/* zoom buttons step aside while a bubble is open, so they never sit on top of it */}
+        <View style={{ position: 'absolute', right: 10, top: 10, gap: 8, display: bubble ? 'none' : 'flex' }}>
           {[{ icon: 'add' as const, d: 1 }, { icon: 'remove' as const, d: -1 }].map(({ icon, d }) => (
             <Pressable
               key={icon}
@@ -372,7 +279,7 @@ function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: Zoo
             </Pressable>
           ))}
         </View>
-        <View style={{ position: 'absolute', right: 10, bottom: full && (selected || zone) ? undefined : 10, top: full && (selected || zone) ? 104 : undefined, flexDirection: 'row', gap: 8 }}>
+        <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 8 }}>
           <Pressable
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

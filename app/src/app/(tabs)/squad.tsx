@@ -141,7 +141,7 @@ function IconButton({ icon, color, active, label, onPress }: { icon: React.Compo
   );
 }
 
-/** Where everyone was last seen, from their last location update. */
+/** Where everyone was last seen, from their last location update. Tap: the map opens on them. */
 function LastSeen({ members, now }: { members: User[]; now: number }) {
   const { locations, stages, pois } = useFestival();
   if (members.length === 0) return null;
@@ -150,7 +150,7 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
       {members.map((u) => {
         const loc = locations[u.id];
         return (
-          <Pressable key={u.id} onPress={() => openProfile(u.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
+          <Pressable key={u.id} onPress={() => (loc ? router.push({ pathname: '/map', params: { person: u.id } }) : openProfile(u.id))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
             <Avatar name={u.name} color={u.avatar_color} size={26} ring={C.card} />
             <View>
               <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 12 }}>{u.name}</Text>

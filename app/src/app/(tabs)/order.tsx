@@ -235,13 +235,14 @@ export default function OrderScreen() {
               </Card>
             )}
             {(poi.pickup_delay ?? 0) > 0 && <Label color={C.mid}>{`Running ${poi.pickup_delay} min late · times below include it`}</Label>}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+            {/* one swipeable row of times instead of a tall grid */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.lg }} contentContainerStyle={{ gap: S.sm, paddingHorizontal: S.lg }}>
               {slots.map((s) => (
                 <SlotChip key={s.min} slot={s} selected={chosen === s.min} plan={planSlots.get(s.min)} onPress={() => setSlot(s.min)} />
               ))}
-            </View>
+            </ScrollView>
             <Body dim style={{ fontSize: 12 }}>
-              {`Cooked ${poi.prep_min ?? 8} min before your time, so it's fresh. Collect it from the app shelf with your code. Cancel for a full refund until cooking starts.`}
+              {`Cooked fresh ${poi.prep_min ?? 8} min before your time. Show your code at the app shelf. Free to cancel until cooking starts.`}
             </Body>
           </View>
         )}
@@ -283,7 +284,7 @@ function SlotChip({ slot, selected, plan, onPress }: { slot: Slot; selected: boo
         onPress();
       }}
       style={{
-        width: '31%',
+        width: 84,
         paddingVertical: 8,
         alignItems: 'center',
         borderRadius: R.md,

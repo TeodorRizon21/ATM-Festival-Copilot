@@ -10,7 +10,7 @@ import { level } from '@/lib/crowd';
 import { sourceTag, useWallClock } from '@/lib/queueSource';
 import { setEnd, setStart } from '@/lib/time';
 import { C, F } from '@/lib/theme';
-import type { Poi, Zone } from '@/lib/types';
+import type { Poi, Stage, User, Zone } from '@/lib/types';
 
 export const MAP_W = 1000;
 export const MAP_H = 1400;
@@ -52,9 +52,11 @@ type Props = {
   landmarks?: boolean;
   onZone?: (z: Zone) => void;
   selectedZone?: string | null;
+  onStage?: (s: Stage) => void;
+  onPerson?: (u: User) => void;
 };
 
-export function FestivalMap({ width, onPoi, selected, types, landmarks = true, onZone, selectedZone }: Props) {
+export function FestivalMap({ width, onPoi, selected, types, landmarks = true, onZone, selectedZone, onStage, onPerson }: Props) {
   const { stages, pois, zones, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
@@ -82,7 +84,7 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
       {stages.map((s) => {
         const playing = sets.find((x) => x.stage_id === s.id && setStart(x) <= now && setEnd(x) > now);
         return (
-          <G key={s.id}>
+          <G key={s.id} onPress={onStage ? () => onStage(s) : undefined}>
             <Circle cx={s.x} cy={s.y} r={150} fill={`url(#g-${s.id})`} />
             <Rect x={s.x - 120} y={s.y - 44} width={240} height={88} rx={18} fill={C.card} stroke={s.color} strokeWidth={5} />
             <SvgText x={s.x} y={s.y - 4} fill={s.color} fontSize={34} fontFamily="Anton_400Regular" textAnchor="middle">
@@ -135,7 +137,7 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
         const loc = locations[u.id];
         if (!loc) return null;
         return (
-          <G key={u.id}>
+          <G key={u.id} onPress={onPerson ? () => onPerson(u) : undefined}>
             <Circle cx={loc.x} cy={loc.y} r={26} fill={u.avatar_color} stroke={C.bg} strokeWidth={4} />
             <SvgText x={loc.x} y={loc.y + 9} fontSize={24} fontWeight="900" fill={C.accentInk} textAnchor="middle">
               {u.name[0]}

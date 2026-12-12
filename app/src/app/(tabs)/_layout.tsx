@@ -16,6 +16,8 @@ const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[]
   { name: 'squad', title: 'Squad', icon: 'people', iconOff: 'people-outline' },
   { name: 'me', title: 'Me', icon: 'person-circle', iconOff: 'person-circle-outline' },
 ];
+// Screens you reach from a tab live in the tab group too, so the bottom bar never disappears.
+const HIDDEN = ['order', 'wallet', 'rewards', 'booth', 'sponsors', 'vendor', 'organizer', 'profile', 'squad-manage', 'user/[id]'];
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -26,6 +28,7 @@ export default function TabsLayout() {
     <>
     <LiveLocation />
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true, // keep the chat composer right above the keyboard
@@ -50,6 +53,9 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? t.icon : t.iconOff} color={color as string} focused={focused} />,
           }}
         />
+      ))}
+      {HIDDEN.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
       ))}
     </Tabs>
     </>

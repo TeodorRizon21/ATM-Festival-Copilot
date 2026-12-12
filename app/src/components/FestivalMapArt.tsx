@@ -13,7 +13,7 @@ import { useNow } from '@/lib/hooks';
 import { level } from '@/lib/crowd';
 import { fmt, setEnd, setStart } from '@/lib/time';
 import { C, F } from '@/lib/theme';
-import type { Activation, Brand, Poi, Zone } from '@/lib/types';
+import type { Activation, Brand, Poi, Stage, User, Zone } from '@/lib/types';
 
 export const ART_W = 1280;
 export const ART_H = 720;
@@ -30,9 +30,16 @@ export const artPt = (x: number, y: number, z = 0) => ({
 });
 
 /** How high above the ground each kind of spot's tag floats (the kiosk roof in the picture). */
-const TAG_Z: Record<Poi['type'], number> = { bar: 62, food: 58, toilet: 52, meet: 112 };
-const BOOTH_Z = 70;
+export const TAG_Z: Record<Poi['type'], number> = { bar: 62, food: 58, toilet: 52, meet: 112 };
+export const BOOTH_Z = 70;
+export const PIN_Z = 70;
 const STAGE_ROOF_Z: Record<string, number> = { main: 175 };
+
+/** Where a stage's name label sits on the picture (above the roof, or in front when the roof touches the top). */
+export function stageAnchor(st: Stage) {
+  const roof = artPt(st.x, st.y, STAGE_ROOF_Z[st.id] ?? 135);
+  return roof.y < 70 ? artPt(st.x, st.y + 75) : roof;
+}
 
 type Props = {
   width: number;
@@ -43,9 +50,11 @@ type Props = {
   selectedZone?: string | null;
   /** show brand booth tags (tapping one opens its brand area) */
   brands?: boolean;
+  onStage?: (s: Stage) => void;
+  onPerson?: (u: User) => void;
 };
 
-export function FestivalMapArt({ width, onPoi, selected, types, onZone, selectedZone, brands = true }: Props) {
+export function FestivalMapArt({ width, onPoi, selected, types, onZone, selectedZone, brands = true, onStage, onPerson }: Props) {
   const { stages, pois, zones, status, sets, locations, users, meId } = useFestival();
   const now = useNow();
   const height = (width * ART_H) / ART_W;
@@ -97,7 +106,7 @@ export function FestivalMapArt({ width, onPoi, selected, types, onZone, selected
           const anchor = roof.y < h + 6 * k + pad ? artPt(st.x, st.y + 75) : roof;
           const p = { x: Math.min(ART_W - w / 2 - pad, Math.max(w / 2 + pad, anchor.x)), y: anchor.y };
           return (
-            <G key={st.id}>
+            <G key={st.id} onPress={onStage ? () => onStage(st) : undefined}>
               <Rect x={p.x - w / 2} y={p.y - h - 6 * k} width={w} height={h} rx={12 * k} fill="#050505E6" stroke={st.color} strokeWidth={2 * k} />
               <Circle cx={p.x - w / 2 + 12 * k} cy={p.y - h + 9 * k} r={4 * k} fill={live ? st.color : C.faint} />
               <SvgText x={p.x + 6 * k} y={p.y - h + 15 * k} fontSize={14 * k} fontFamily={F.display} fill={C.text} textAnchor="middle">
@@ -133,7 +142,8 @@ export function FestivalMapArt({ width, onPoi, selected, types, onZone, selected
           const mine = u.id === meId;
           const k = ART_W / width;
           return (
-            <G key={u.id}>
+            <G key={u.id} onPress={onPerson ? () => onPerson(u) : undefined}>
+              <Circle cx={a.x} cy={a.y} r={20 * k} fill="#000" fillOpacity={0.001} />
               <Ellipse cx={g.x} cy={g.y} rx={5 * k} ry={2.5 * k} fill="#000" opacity={0.6} />
               <Line x1={g.x} y1={g.y} x2={a.x} y2={a.y} stroke={u.avatar_color} strokeWidth={1.5 * k} />
               <Circle cx={a.x} cy={a.y} r={(mine ? 9 : 8) * k} fill={u.avatar_color} stroke={mine ? C.text : '#050505'} strokeWidth={1.5 * k} />

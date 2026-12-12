@@ -1,4 +1,5 @@
 // AI squad briefing: a headline, your next move and up to 4 timed steps, readable in 3 seconds.
+// Folded into one row on Home (an accordion) so it never pushes the rest down; tap to open.
 // Claude is called only when the user taps "Brief me" (each call costs credits).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
@@ -29,6 +30,7 @@ export function AiBriefing() {
   const { meId, users, sets, stages, pois, status, briefing, setBriefing } = useFestival();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const delayNote = useMemo(() => {
     const d = sets.filter((s) => s.delay_min > 0 && setEnd(s) > now);
@@ -52,6 +54,7 @@ export function AiBriefing() {
     setLoading(false);
     if (res) {
       setBriefing({ key, data: res });
+      setOpen(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } else setFailed(true);
   };
@@ -61,15 +64,33 @@ export function AiBriefing() {
 
   const myName = users.find((u) => u.id === meId)?.name;
   return (
-    <Card glow={C.ai} style={{ gap: S.md, backgroundColor: '#140A16' }}>
-      <Shard color={C.ai} size={56} style={{ top: -1, right: -1 }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginRight: 40 }}>
-        <Label color={C.ai} style={{ flex: 1 }}>✦ AI briefing</Label>
-        {stale && <UpdateButton loading={loading} onPress={generate} />}
-      </View>
-      <Reveal id={briefing.key}>
-        <Briefing data={ai} myName={myName} stale={stale} />
-      </Reveal>
+    <Card glow={open ? C.ai : undefined} style={{ gap: S.md, backgroundColor: '#140A16', borderColor: C.ai + '66' }}>
+      {/* the folded row: the headline, tap to open */}
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync();
+          setOpen((o) => !o);
+        }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.ai + '22', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="sparkles" size={18} color={C.ai} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Label color={C.ai} style={{ fontSize: 9 }}>{stale ? 'AI briefing · plan changed' : 'AI briefing'}</Label>
+          <Text numberOfLines={open ? undefined : 1} style={{ color: C.text, fontFamily: F.bold, fontSize: 14 }}>{ai.headline}</Text>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={C.ai} />
+      </Pressable>
+      {open && (
+        <Reveal id={briefing.key}>
+          {stale && (
+            <View style={{ alignItems: 'flex-start', marginBottom: S.md }}>
+              <UpdateButton loading={loading} onPress={generate} />
+            </View>
+          )}
+          <Briefing data={ai} myName={myName} stale={stale} />
+        </Reveal>
+      )}
       {failed && <Body style={{ color: C.high, fontSize: 13 }}>Couldn't reach the AI. Try again.</Body>}
     </Card>
   );
@@ -84,8 +105,6 @@ function Briefing({ data, myName, stale }: { data: PlanExplanation; myName?: str
 
   return (
     <View style={{ gap: S.md, opacity: stale ? 0.55 : 1 }}>
-      <Display size={26} style={{ marginRight: 40 }}>{data.headline}</Display>
-
       {mine && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.ai + '1A', borderRadius: R.md, padding: 12 }}>
           <Ionicons name="navigate" size={18} color={C.ai} />
@@ -148,14 +167,14 @@ function Step({ time, kind, text, last }: { time: string; kind: StepKind; text: 
 /** Before the first briefing: one compact row, so it doesn't push the rest of Home down. */
 function Prompt({ loading, failed, disabled, onPress }: { loading: boolean; failed: boolean; disabled: boolean; onPress: () => void }) {
   return (
-    <Card onPress={disabled || loading ? undefined : onPress} glow={C.ai} style={{ gap: S.sm, backgroundColor: '#140A16' }}>
+    <Card onPress={disabled || loading ? undefined : onPress} style={{ gap: S.sm, backgroundColor: '#140A16', borderColor: C.ai + '66' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.ai + '22', alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="sparkles" size={20} color={C.ai} />
+        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: C.ai + '22', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="sparkles" size={18} color={C.ai} />
         </View>
         <View style={{ flex: 1 }}>
-          <Label color={C.ai}>AI briefing</Label>
-          <Body dim style={{ fontSize: 14 }}>{loading ? 'Reading your squad’s plan…' : 'Your squad’s night in 3 steps'}</Body>
+          <Label color={C.ai} style={{ fontSize: 9 }}>AI briefing</Label>
+          <Body dim style={{ fontSize: 13 }}>{loading ? 'Reading your squad’s plan…' : 'Your squad’s night in 3 steps'}</Body>
         </View>
         <View style={{ borderRadius: R.pill, backgroundColor: C.ai, paddingHorizontal: 14, paddingVertical: 9, opacity: disabled ? 0.5 : 1 }}>
           {loading ? (

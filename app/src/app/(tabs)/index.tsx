@@ -1,15 +1,19 @@
-// Home: what matters right now. Next set, AI briefing (on demand), quick actions, live order.
+// Home: what you need the moment you open the app, in this order: who's on stage now (and your next set),
+// the AI briefing (folded), where your squad is, then order and rewards.
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 
 import { Avatar, Body, Card, Display, Label, LiveBadge, Shard, Title } from '@/components/ui';
-import { NextUp } from '@/components/NextUp';
 import { AiBriefing } from '@/components/AiBriefing';
+import { ago, nearest } from '@/components/People';
+import { useDrops } from '@/components/brands/useDrops';
 import { pointsBalance, useFestival, useMe } from '@/store/festival';
+import { useBalance } from '@/store/wallet';
 import { useNow, usePlan } from '@/lib/hooks';
-import { fmt } from '@/lib/time';
+import { fmt, setEnd, setStart } from '@/lib/time';
 import { orderStage } from '@/lib/ordering';
 import { C, F, R, S } from '@/lib/theme';
 import type { Order } from '@/lib/types';
@@ -19,102 +23,223 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export default function HomeScreen() {
   const me = useMe();
   const now = useNow();
-  const plan = usePlan();
-  const { points, orders, pois, squads, users } = useFestival();
-  const squad = me?.squad_id ? squads.find((s) => s.id === me.squad_id) : null;
-  const members = me?.squad_id ? users.filter((u) => u.squad_id === me.squad_id) : [];
-  const next = me && plan && me.squad_id ? (plan.items[me.id] ?? []).find((it) => it.kind === 'set' && it.end > now) : undefined;
+  const { points, orders, pois } = useFestival();
   const order = orders.find((o) => o.user_id === me?.id && o.status !== 'picked_up' && o.status !== 'cancelled');
   const orderReady = order ? ['ready', 'late'].includes(orderStage(order, pois.find((p) => p.id === order.poi_id), now).stage) : false;
-  const balance = pointsBalance(points, me?.id ?? null);
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 32 }}>
         <Shard color={C.accent} size={110} style={{ top: -10, right: -10 }} />
         <View style={{ gap: 4 }}>
           <LiveBadge text={`Live · ${fmt(now)}`} />
-          <Title size={50} accent={C.accent}>{`Hey ${me?.name ?? ''}`}</Title>
+          <Title size={44} accent={C.accent}>{`Hey ${me?.name ?? ''}`}</Title>
         </View>
 
-        {/* A ready order is the most urgent thing on the screen; a pending one waits below the plan. */}
-        {order && orderReady && <OrderCard order={order} ready />}
+        {/* a ready pickup beats everything else on the screen */}
+        {order && orderReady && <ReadyOrder order={order} />}
 
-        {!squad ? (
-          <Card onPress={() => router.push('/squad')} glow={C.squad} style={{ gap: S.sm }}>
-            <Label color={C.squad}>Start here</Label>
-            <Display size={28}>Get your squad together</Display>
-            <Body dim>Create a squad or join one with a code. Your plan, the map and the AI briefing all work for the whole group.</Body>
-            <Text style={{ color: C.squad, fontFamily: F.black, textTransform: 'uppercase', letterSpacing: 1, fontSize: 13, marginTop: 4 }}>Open squad →</Text>
-          </Card>
-        ) : (
-          <>
-            {next ? (
-              <NextUp item={next} now={now} />
-            ) : (
-              <Card onPress={() => router.push('/lineup')} style={{ gap: S.sm }}>
-                <Label color={C.accent}>Your plan is empty</Label>
-                <Display size={26}>Pick the sets you want to see</Display>
-                <Body dim>Mark sets as MUST or NICE in the line-up and your plan builds itself.</Body>
-              </Card>
-            )}
-            <AiBriefing />
-            <Pressable onPress={() => router.push('/squad')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
-              <View style={{ flexDirection: 'row' }}>
-                {members.slice(0, 6).map((u, i) => (
-                  <View key={u.id} style={{ marginLeft: i ? -8 : 0 }}>
-                    <Avatar name={u.name} color={u.avatar_color} size={28} />
-                  </View>
-                ))}
-              </View>
-              <Body dim style={{ fontSize: 13, flex: 1 }}>
-                {squad.name} · {members.length} {members.length === 1 ? 'person' : 'people'}
-              </Body>
-              <Ionicons name="chevron-forward" size={16} color={C.faint} />
-            </Pressable>
-          </>
-        )}
+        <OnStage />
+        <AiBriefing />
+        <SquadStrip />
 
-        {order && !orderReady && <OrderCard order={order} ready={false} />}
-
-        <Label>Quick actions</Label>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>
-          <Tile icon="fast-food" color={C.gold} title="Order" sub="Food pickup, prepaid drinks" onPress={() => router.push('/order')} />
-          <Tile icon="gift" color={C.pink} title={`${balance} pts`} sub="Rewards" onPress={() => router.push('/rewards')} />
-          <Tile icon="map" color={C.accent} title="Live map" sub="Queues right now" onPress={() => router.push('/map')} />
-          <Tile icon="film" color={C.ai} title="Relive" sub="Squad aftermovie" onPress={() => router.push('/relive')} />
+        <View style={{ flexDirection: 'row', gap: S.md }}>
+          <OrderTile order={orderReady ? undefined : order} />
+          <RewardsTile points={pointsBalance(points, me?.id ?? null)} />
         </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function OrderCard({ order, ready }: { order: Order; ready: boolean }) {
-  const { pois } = useFestival();
+/** Section title with an optional link on the right. */
+function Section({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
-    <Card onPress={() => router.push('/order')} glow={ready ? C.accent : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-      <Ionicons name="fast-food" size={26} color={ready ? C.accent : C.gold} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -S.sm }}>
+      <Label>{title}</Label>
+      {link && (
+        <Pressable onPress={onLink} hitSlop={10}>
+          <Text style={{ color: C.accent, fontFamily: F.black, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase' }}>{link} →</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Every stage in one card: who's playing now (or next), plus your own next set from the plan. */
+function OnStage() {
+  const me = useMe();
+  const now = useNow();
+  const plan = usePlan();
+  const { sets, stages } = useFestival();
+  const mine = me && plan && me.squad_id ? (plan.items[me.id] ?? []).filter((it) => it.kind === 'set' && it.end > now) : [];
+  const planned = new Set(mine.map((it) => it.setId));
+  const next = mine.find((it) => it.start > now);
+  const nextSet = next && sets.find((s) => s.id === next.setId);
+  const nextStage = next && stages.find((s) => s.id === next.stageId);
+
+  return (
+    <>
+      <Section title="On stage now" link="Line-up" onLink={() => router.push('/lineup')} />
+      <Card style={{ padding: 0, overflow: 'hidden' }}>
+        {stages.map((st, i) => {
+          const ofStage = sets.filter((x) => x.stage_id === st.id && setEnd(x) > now).sort((a, b) => setStart(a) - setStart(b));
+          const live = ofStage[0] && setStart(ofStage[0]) <= now ? ofStage[0] : null;
+          const shown = live ?? ofStage[0];
+          return (
+            <Pressable
+              key={st.id}
+              onPress={() => router.push('/lineup')}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: 10, paddingRight: S.md, borderTopWidth: i ? 1 : 0, borderTopColor: C.border, backgroundColor: pressed ? C.cardHi : undefined })}>
+              <View style={{ width: 4, alignSelf: 'stretch', backgroundColor: live ? st.color : C.border }} />
+              <View style={{ flex: 1 }}>
+                <Label color={live ? st.color : C.faint} style={{ fontSize: 9 }}>{st.name}</Label>
+                <Text numberOfLines={1} style={{ color: live ? C.text : C.dim, fontFamily: F.bold, fontSize: 15 }}>
+                  {shown ? shown.artist : 'Done for tonight'}
+                </Text>
+              </View>
+              {shown && planned.has(shown.id) && <Ionicons name="star" size={13} color={C.accent} />}
+              <Text style={{ color: C.dim, fontFamily: F.medium, fontSize: 12, fontVariant: ['tabular-nums'] }}>
+                {!shown ? '' : live ? `till ${fmt(setEnd(live))}` : `at ${fmt(setStart(shown))}`}
+              </Text>
+            </Pressable>
+          );
+        })}
+        {/* your plan's next set, or how to get one */}
+        <Pressable
+          onPress={() => router.push('/lineup')}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: S.md, padding: S.md, backgroundColor: pressed ? '#39FF8822' : '#39FF8812', borderTopWidth: 1, borderTopColor: C.border })}>
+          <Ionicons name={nextSet ? 'time-outline' : 'add-circle-outline'} size={20} color={C.accent} />
+          {nextSet && next && nextStage ? (
+            <View style={{ flex: 1 }}>
+              <Label color={C.accent} style={{ fontSize: 9 }}>{`Next for you · in ${fmtIn(next.start - now)}${next.walkMin ? ` · ${next.walkMin} min walk` : ''}`}</Label>
+              <Text numberOfLines={1} style={{ color: C.text, fontFamily: F.bold, fontSize: 15 }}>{`${nextSet.artist} · ${nextStage.name}`}</Text>
+            </View>
+          ) : (
+            <Body style={{ flex: 1, fontSize: 13 }}>{me?.squad_id ? 'Mark sets MUST or NICE in the line-up and your plan builds itself' : 'Join a squad to plan the night together'}</Body>
+          )}
+          <Ionicons name="chevron-forward" size={16} color={C.faint} />
+        </Pressable>
+      </Card>
+    </>
+  );
+}
+
+const fmtIn = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : `${Math.max(1, Math.round(m))} min`);
+
+/** Where everyone is: a chip per friend with their last spot; tapping one opens the map on them. */
+function SquadStrip() {
+  const me = useMe();
+  const now = useNow();
+  const { users, squads, locations, stages, pois } = useFestival();
+  const squad = me?.squad_id ? squads.find((s) => s.id === me.squad_id) : null;
+  if (!squad)
+    return (
+      <Card onPress={() => router.push('/squad')} glow={C.squad} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+        <Ionicons name="people" size={24} color={C.squad} />
+        <View style={{ flex: 1 }}>
+          <Display size={20}>Get your squad together</Display>
+          <Body dim style={{ fontSize: 13 }}>Create a squad or join with a code. Plan, map and briefing work for the group.</Body>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={C.faint} />
+      </Card>
+    );
+  const friends = users.filter((u) => u.squad_id === me!.squad_id && u.id !== me!.id);
+  const openMap = (id?: string) => {
+    Haptics.selectionAsync();
+    router.push(id ? { pathname: '/map', params: { person: id } } : '/map');
+  };
+  return (
+    <>
+      <Section title={`Your squad · ${squad.name}`} link="Map" onLink={() => openMap()} />
+      {friends.length === 0 ? (
+        <Card onPress={() => router.push('/squad-manage')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+          <Body dim style={{ flex: 1, fontSize: 13 }}>{`Nobody else yet. Share your code ${squad.invite_code} with friends.`}</Body>
+          <Ionicons name="chevron-forward" size={16} color={C.faint} />
+        </Card>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginHorizontal: -S.lg }}>
+          <View style={{ width: S.lg - S.sm }} />
+          {friends.map((u) => {
+            const loc = locations[u.id];
+            return (
+              <Pressable
+                key={u.id}
+                onPress={() => openMap(loc ? u.id : undefined)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 14 })}>
+                <Avatar name={u.name} color={u.avatar_color} size={30} ring={C.card} />
+                <View>
+                  <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 13 }}>{u.name}</Text>
+                  <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 11 }}>{loc ? `${nearest(loc, stages, pois)} · ${ago(loc.updated_at, now)}` : 'not seen yet'}</Text>
+                </View>
+                {loc && <Ionicons name="location" size={14} color={C.squad} />}
+              </Pressable>
+            );
+          })}
+          <View style={{ width: S.lg - S.sm }} />
+        </ScrollView>
+      )}
+    </>
+  );
+}
+
+function ReadyOrder({ order }: { order: Order }) {
+  const poi = useFestival((s) => s.pois.find((p) => p.id === order.poi_id));
+  return (
+    <Card onPress={() => router.push('/order')} glow={C.accent} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+      <Ionicons name="fast-food" size={26} color={C.accent} />
       <View style={{ flex: 1 }}>
-        <Label color={ready ? C.accent : C.gold}>{ready ? `Ready · code ${order.pickup_code ?? ''}` : `Pickup at ${fmt(order.pickup_min ?? 0)}`}</Label>
-        <Body>
-          {pois.find((p) => p.id === order.poi_id)?.name} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
-        </Body>
+        <Label color={C.accent}>{`Ready to pick up · code ${order.pickup_code ?? ''}`}</Label>
+        <Body numberOfLines={1}>{`${poi?.name ?? ''} · ${order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}`}</Body>
       </View>
     </Card>
   );
 }
 
-function Tile({ icon, color, title, sub, onPress }: { icon: IconName; color: string; title: string; sub: string; onPress: () => void }) {
+function OrderTile({ order }: { order?: Order }) {
+  const credits = useBalance();
+  const poi = useFestival((s) => (order ? s.pois.find((p) => p.id === order.poi_id) : undefined));
+  return (
+    <Tile
+      icon="fast-food"
+      color={C.gold}
+      title="Order"
+      sub={order ? `Pickup ${fmt(order.pickup_min ?? 0)} · ${poi?.name ?? ''}` : 'Food pickup or prepaid drinks'}
+      foot={`${Math.round(credits)} credits`}
+      onPress={() => router.push('/order')}
+    />
+  );
+}
+
+function RewardsTile({ points }: { points: number }) {
+  const { drops } = useDrops();
+  const live = drops.filter((d) => d.open && !d.claimed && !d.soldOut).length;
+  return (
+    <Tile
+      icon="gift"
+      color={C.pink}
+      title="Rewards"
+      sub={live ? `${live} brand ${live === 1 ? 'drop' : 'drops'} live now` : 'Free stuff for your points'}
+      foot={`${points} pts`}
+      onPress={() => router.push('/rewards')}
+    />
+  );
+}
+
+function Tile({ icon, color, title, sub, foot, onPress }: { icon: IconName; color: string; title: string; sub: string; foot: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => ({ flexBasis: '47%', flexGrow: 1, backgroundColor: pressed ? C.cardHi : C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, padding: S.lg, gap: 10 })}>
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: color + '22', alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={21} color={color} />
+      style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? C.cardHi : C.card, borderRadius: R.md, borderWidth: 1, borderColor: C.border, padding: S.md, gap: S.sm })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: color + '22', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={icon} size={19} color={color} />
+        </View>
+        <Text style={{ color, fontFamily: F.black, fontSize: 12 }}>{foot}</Text>
       </View>
       <View>
-        <Text style={{ color: C.text, fontFamily: F.display, fontSize: 22, lineHeight: 28, textTransform: 'uppercase' }} numberOfLines={1}>{title}</Text>
-        <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 13 }}>{sub}</Text>
+        <Display size={22} style={{ lineHeight: 28 }}>{title}</Display>
+        <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>{sub}</Text>
       </View>
     </Pressable>
   );

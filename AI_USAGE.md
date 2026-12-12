@@ -54,6 +54,7 @@ AI-generated media shown in the app is labelled **"Generated with AI"**.
 | 3D map art (`app/assets/map/festival-3d.jpg`) and its live layer (`components/FestivalMapArt.tsx`) | Picture generated with AI (ElevenLabs, gpt-image-2.5) from our own layout render (`assets/map/festival-3d-guide.png`, FestivalMap3D layer="guide"); landmark fit and live layer by Claude Code. Labelled "Generated with AI" on the map |
 | Ordering + wallet: credits wallet with demo top-up, food pickup slots with capacity and clock-driven statuses, prepaid bar drinks, vendor mode (`supabase/migrations/20261213040000_ordering_wallet.sql`, `app/src/store/wallet.ts`, `app/src/lib/ordering.ts`, `app/src/app/order.tsx`, `wallet.tsx`, `vendor.tsx`, `components/WalletBits.tsx`) | Design agreed with the team, code written by Claude Code |
 | Map UI pass: pills only on the 3D map (no ground circles), even text filter row with Brands, brand booth tags, "Show on map" from Rewards, full-screen map (`components/FestivalMapArt.tsx`, `app/(tabs)/map.tsx`, `app/rewards.tsx`, `components/brands/DropCard.tsx`, `VoucherCard.tsx`) | Code written by Claude Code |
+| UI pass: bottom bar on every screen, Home rebuilt (on stage now, folded AI briefing, squad strip, order and rewards), map bubbles where you tap, Rewards in Earn / Spend / Squad (`app/src/app/(tabs)/*`, `components/MapPopup.tsx`, `components/AiBriefing.tsx`, map components) | Code written by Claude Code |
 
 ## Datasets
 
