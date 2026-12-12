@@ -6,7 +6,7 @@ Built at HACKSTAGE 2026 (Live & Festivals challenge). It is designed as a white-
 
 ## Presentation
 
-Here is the presentation: **[open it in your browser](https://raw.githack.com/TeodorRizon21/ATM-Festival-Copilot/main/pitch/Festival-Buddy-pitch.html)** (file: [`pitch/Festival-Buddy-pitch.html`](pitch/Festival-Buddy-pitch.html)).
+Here is the presentation: **[open it in your browser](https://rawcdn.githack.com/TeodorRizon21/ATM-Festival-Copilot/0323e5a1ceceac85edb1c1b747d04273fb7ed821/pitch/Festival-Buddy-pitch.html)** (file: [`pitch/Festival-Buddy-pitch.html`](pitch/Festival-Buddy-pitch.html)).
 
 ## Repo layout
 
