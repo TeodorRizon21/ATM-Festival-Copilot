@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { LogoHorizontal } from '@/components/Brand';
 import { Avatar, Body, Button, Field, Label, Pill, Shard, Title } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { C, F, R, S } from '@/lib/theme';
@@ -40,7 +41,9 @@ export function AuthScreen() {
         <ScrollView contentContainerStyle={{ padding: S.xl, gap: S.lg, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <Shard color={C.accent} size={84} style={{ top: 0, right: 0 }} />
           <Shard color={C.ai} size={34} style={{ top: 0, right: 92 }} flip />
-          <Label color={C.accent} style={{ marginTop: S.xl }}>Festival Buddy</Label>
+          <View style={{ marginTop: S.xl }}>
+            <LogoHorizontal height={34} />
+          </View>
           <Title size={58} accent={C.accent}>{mode === 'signup' ? 'Create your account' : 'Welcome back'}</Title>
           <Body dim>{mode === 'signup' ? 'One account for your plan, your squad, your orders and your points.' : 'Log in to get back to your squad.'}</Body>
 

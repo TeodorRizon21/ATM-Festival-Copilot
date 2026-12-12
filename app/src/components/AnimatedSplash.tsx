@@ -1,8 +1,9 @@
-// Launch animation: shards fly in, the wordmark rises, a neon ring pulses, then everything fades out.
+// Launch animation: shards fly in, the pin drops, the wordmark rises, a neon ring pulses, then everything fades out.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { C, F } from '@/lib/theme';
+import { PinMark, Wordmark } from '@/components/Brand';
 
 export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDone: () => void; error?: string | null }) {
   const { width } = useWindowDimensions();
@@ -85,9 +86,20 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
         }}
       />
       <View style={{ alignItems: 'center' }}>
-        <Animated.Text style={[styles.word, { color: C.text }, rise(word1)]}>Festival</Animated.Text>
-        <Animated.Text style={[styles.word, { color: C.accent, marginTop: -8 }, rise(word2)]}>Buddy</Animated.Text>
-        <Animated.View style={[{ marginTop: 10 }, rise(word2)]}>
+        <Animated.View
+          style={{
+            opacity: word1,
+            transform: [
+              { translateY: word1.interpolate({ inputRange: [0, 1], outputRange: [-160, 0] }) },
+              { scale: word1.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) },
+            ],
+          }}>
+          <PinMark size={150} />
+        </Animated.View>
+        <Animated.View style={[{ marginTop: 26 }, rise(word2)]}>
+          <Wordmark width={Math.min(width - 64, 300)} />
+        </Animated.View>
+        <Animated.View style={[{ marginTop: 14 }, rise(word2)]}>
           <Text style={styles.tag}>{error ? error : 'Your squad’s festival copilot'}</Text>
         </Animated.View>
       </View>
@@ -96,6 +108,5 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
 }
 
 const styles = StyleSheet.create({
-  word: { fontFamily: F.display, fontSize: 72, lineHeight: 88, textTransform: 'uppercase', letterSpacing: 1 },
   tag: { fontFamily: F.black, fontSize: 12, letterSpacing: 1.6, textTransform: 'uppercase', color: C.dim, textAlign: 'center', paddingHorizontal: 24 },
 });
