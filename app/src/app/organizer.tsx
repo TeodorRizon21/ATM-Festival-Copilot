@@ -16,7 +16,7 @@ import { fmt, setEnd, setStart } from '@/lib/time';
 import { C, R, S } from '@/lib/theme';
 import type { OrderStatus } from '@/lib/types';
 
-const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null };
+const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null, cancelled: null };
 
 export default function OrganizerScreen() {
   const { width: winW } = useWindowDimensions();
@@ -48,9 +48,9 @@ export default function OrganizerScreen() {
   const queuePois = pois.filter((p) => p.type !== 'meet');
   const peopleQueuing = queuePois.reduce((a, p) => a + (status[p.id]?.occupancy ?? 0), 0);
   const avgWait = queuePois.length ? queuePois.reduce((a, p) => a + (status[p.id]?.queue_min ?? 0), 0) / queuePois.length : 0;
-  const revenue = orders.reduce((a, o) => a + Number(o.total), 0);
+  const revenue = orders.filter((o) => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
   const pointsIssued = points.filter((p) => p.delta > 0).reduce((a, p) => a + p.delta, 0);
-  const activeOrders = orders.filter((o) => o.status !== 'picked_up');
+  const activeOrders = orders.filter((o) => o.status !== 'picked_up' && o.status !== 'cancelled');
   const playing = stages.map((st) => ({ st, set: sets.find((x) => x.stage_id === st.id && setStart(x) <= clock.now_min && setEnd(x) > clock.now_min) }));
 
   return (

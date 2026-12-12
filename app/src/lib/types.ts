@@ -29,6 +29,10 @@ export type Poi = {
   menu: MenuItem[];
   zone_id?: string | null; // food court it stands in (see *_zones_stage_bars.sql)
   stage_id?: string | null; // stage it belongs to (bars on stages)
+  // food pickup (see *_ordering_wallet.sql): cook this long before a slot, app orders per 5-min slot, vendor's "running late"
+  prep_min?: number;
+  pickup_per_slot?: number;
+  pickup_delay?: number;
 };
 
 /** A site area: a food court with several stalls, or a (fictional) brand activation area. */
@@ -78,7 +82,7 @@ export type Pick = { user_id: string; set_id: string; priority: Priority };
 export type Location = { user_id: string; x: number; y: number; updated_at: string; gps_at?: string | null; accuracy?: number | null };
 
 export type OrderItem = MenuItem & { qty: number };
-export type OrderStatus = 'placed' | 'preparing' | 'ready' | 'picked_up';
+export type OrderStatus = 'placed' | 'preparing' | 'ready' | 'picked_up' | 'cancelled';
 export type Order = {
   id: string;
   user_id: string;
@@ -87,7 +91,33 @@ export type Order = {
   total: number;
   status: OrderStatus;
   pickup_min: number | null;
+  pickup_code?: string | null; // shown to the vendor at pickup
+  picked_at?: string | null;
   created_at: string;
+};
+
+/** Festival credits (1 credit = 1 lei): bought with real money, spent on orders. Not reward points. */
+export type WalletEntry = {
+  id: string;
+  user_id: string;
+  delta: number;
+  kind: 'topup' | 'order' | 'drink' | 'refund';
+  ref: string | null;
+  note: string;
+  created_at: string;
+};
+
+/** A prepaid drink: the bartender redeems its code at any bar that serves it. */
+export type DrinkToken = {
+  id: string;
+  user_id: string;
+  item_name: string;
+  price: number;
+  code: string;
+  status: 'active' | 'redeemed';
+  bought_at: string;
+  redeemed_at: string | null;
+  redeemed_poi: string | null;
 };
 
 export type Reward = {
