@@ -63,6 +63,5 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 
 ## Ideas not built yet
 
-- 60-second pitch and demo script (demo the "Simulate no signal" switch in the chat).
 - "You're now friends" message when adding a demo person (it still says "Request sent").
 - Accuracy circle around your own dot on the map.
