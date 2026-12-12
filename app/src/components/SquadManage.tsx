@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { Alert, Pressable, Share, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
 
-import { Avatar, Body, Button, Card, Display, Field, Label, Pill, Row, RowGroup } from '@/components/ui';
+import { Body, Button, Card, Display, Field, Label, Pill, RowGroup } from '@/components/ui';
 import { friendLists, useFestival, useMe } from '@/store/festival';
-import { C, F, R, S } from '@/lib/theme';
+import { PeopleSearch, PersonRow } from '@/components/People';
+import { C, F, S } from '@/lib/theme';
 import type { User } from '@/lib/types';
 
 /** Everything about the squad except the chat: invite code, members, create or join, friends. */
@@ -59,14 +59,7 @@ function SquadCard({ members, code, name }: { members: User[]; code: string; nam
       </Card>
       <RowGroup>
         {members.map((u) => (
-          <Row
-            key={u.id}
-            icon="person"
-            color={u.avatar_color}
-            title={u.id === me?.id ? `${u.name} (you)` : u.name}
-            sub={u.username ? `@${u.username}` : undefined}
-            right={<Avatar name={u.name} color={u.avatar_color} size={30} ring={C.card} />}
-          />
+          <PersonRow key={u.id} user={u} />
         ))}
       </RowGroup>
       <Pressable
@@ -84,44 +77,23 @@ function SquadCard({ members, code, name }: { members: User[]; code: string; nam
 }
 
 function Friends({ inSquad, hasSquad }: { inSquad: Set<string>; hasSquad: boolean }) {
-  const { friendships, users, meId, sendFriendRequest, respondFriend, addToSquad } = useFestival();
+  const { friendships, users, meId, respondFriend, addToSquad } = useFestival();
   const { friends, incoming, outgoing } = friendLists(friendships, users, meId);
-  const [username, setUsername] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const add = async () => {
-    const r = await sendFriendRequest(username);
-    if (r.ok) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setMsg({ ok: true, text: 'Request sent' });
-      setUsername('');
-    } else setMsg({ ok: false, text: r.error });
-  };
 
   return (
     <View style={{ gap: S.md }}>
       <Label style={{ marginTop: S.sm }}>Friends</Label>
-      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}>
-          <Field label="Add by username" value={username} onChangeText={(t) => { setUsername(t); setMsg(null); }} placeholder="@username" autoCapitalize="none" onSubmitEditing={add} />
-        </View>
-        <Pressable onPress={add} style={{ height: 50, width: 50, borderRadius: R.sm, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="person-add" size={20} color={C.accentInk} />
-        </Pressable>
-      </View>
-      {msg && <Body style={{ color: msg.ok ? C.accent : C.high, fontSize: 13 }}>{msg.text}</Body>}
-      <Body dim style={{ fontSize: 12 }}>Demo: add @ana, @mihai, @ioana or @radu as friends, or join their squad with code BUDDY1.</Body>
+      <PeopleSearch />
+      <Body dim style={{ fontSize: 12 }}>Demo: search ana, mihai, ioana or radu, or join their squad with code BUDDY1. Tap anyone to see their profile.</Body>
 
       {incoming.length > 0 && (
         <>
           <Label color={C.ai}>Requests</Label>
           <RowGroup>
             {incoming.map((u) => (
-              <Row
+              <PersonRow
                 key={u.id}
-                icon="person-add"
-                color={C.ai}
-                title={u.name}
+                user={u}
                 sub={`@${u.username} wants to be friends`}
                 right={
                   <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -143,12 +115,9 @@ function Friends({ inSquad, hasSquad }: { inSquad: Set<string>; hasSquad: boolea
       ) : (
         <RowGroup>
           {friends.map((u) => (
-            <Row
+            <PersonRow
               key={u.id}
-              icon="person"
-              color={u.avatar_color}
-              title={u.name}
-              sub={`@${u.username}`}
+              user={u}
               right={
                 inSquad.has(u.id) ? (
                   <Pill small text="In squad" color={C.squad} />
@@ -161,7 +130,7 @@ function Friends({ inSquad, hasSquad }: { inSquad: Set<string>; hasSquad: boolea
             />
           ))}
           {outgoing.map((u) => (
-            <Row key={u.id} icon="time-outline" color={C.faint} title={u.name} sub={`@${u.username} · request pending`} />
+            <PersonRow key={u.id} user={u} sub={`@${u.username} · request pending`} />
           ))}
         </RowGroup>
       )}

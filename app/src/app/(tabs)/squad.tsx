@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Avatar, Label, Pill } from '@/components/ui';
 import { friendLists, squadThread, useFestival, useMe } from '@/store/festival';
 import { NoSquad } from '@/components/SquadManage';
+import { ago, nearest, openProfile } from '@/components/People';
 import { C, F, R, S } from '@/lib/theme';
 import { fmt } from '@/lib/time';
 import type { Message, Poi, Stage, User } from '@/lib/types';
@@ -149,7 +150,7 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
       {members.map((u) => {
         const loc = locations[u.id];
         return (
-          <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 }}>
+          <Pressable key={u.id} onPress={() => openProfile(u.id)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
             <Avatar name={u.name} color={u.avatar_color} size={26} ring={C.card} />
             <View>
               <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 12 }}>{u.name}</Text>
@@ -157,7 +158,7 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
                 {loc ? `${nearest(loc, stages, pois)} · ${ago(loc.updated_at, now)}` : 'not seen yet'}
               </Text>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </ScrollView>
@@ -202,10 +203,10 @@ function Bubble({ m, mine, author, showAuthor, waiting, seen, showSeen }: { m: M
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', marginTop: showAuthor ? 6 : 0 }}>
       {showAuthor && !mine && author && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <Pressable onPress={() => openProfile(author.id)} hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, alignSelf: 'flex-start' }}>
           <Avatar name={author.name} color={author.avatar_color} size={20} />
           <Text style={{ color: C.dim, fontFamily: F.bold, fontSize: 12 }}>{author.name}</Text>
-        </View>
+        </Pressable>
       )}
       <View
         style={{
@@ -360,28 +361,6 @@ function MeetPicker({ spots, times, onSend, onCancel }: { spots: Poi[]; times: n
 // ---------- helpers ----------
 function seenBy(m: Message, reads: { user_id: string; squad_id: string; read_at: string }[], members: User[]) {
   return members.filter((u) => reads.some((r) => r.user_id === u.id && r.squad_id === m.squad_id && r.read_at >= m.created_at));
-}
-
-function nearest(p: { x: number; y: number }, stages: Stage[], pois: Poi[]) {
-  const places = [...stages.map((s) => ({ name: s.name, x: s.x, y: s.y })), ...pois.map((q) => ({ name: q.name, x: q.x, y: q.y }))];
-  let best = places[0];
-  let bestD = Infinity;
-  for (const q of places) {
-    const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
-    if (d < bestD) {
-      best = q;
-      bestD = d;
-    }
-  }
-  return best ? `near ${best.name}` : 'on site';
-}
-
-function ago(iso: string, now: number) {
-  const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
-  if (min < 1) return 'now';
-  if (min < 60) return `${min} min ago`;
-  const h = Math.floor(min / 60);
-  return h < 24 ? `${h} h ago` : 'yesterday';
 }
 
 function useNow() {
