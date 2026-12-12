@@ -6,7 +6,8 @@ import * as Haptics from 'expo-haptics';
 
 import { FestivalMap } from '@/components/FestivalMap';
 import { QueueSourceBadge } from '@/components/QueueSourceBadge';
-import { Body, Button, Card, Field, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
+import { Body, Button, Card, Field, Label, LiveDot, Pill, Row, RowGroup, Title , Header } from '@/components/ui';
+import { router } from 'expo-router';
 import { useFestival } from '@/store/festival';
 import { supabase } from '@/lib/supabase';
 import { level } from '@/lib/crowd';
@@ -15,7 +16,7 @@ import { fmt, setEnd, setStart } from '@/lib/time';
 import { C, R, S } from '@/lib/theme';
 import type { OrderStatus } from '@/lib/types';
 
-const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null };
+const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null, cancelled: null };
 
 export default function OrganizerScreen() {
   const { width: winW } = useWindowDimensions();
@@ -47,9 +48,9 @@ export default function OrganizerScreen() {
   const queuePois = pois.filter((p) => p.type !== 'meet');
   const peopleQueuing = queuePois.reduce((a, p) => a + (status[p.id]?.occupancy ?? 0), 0);
   const avgWait = queuePois.length ? queuePois.reduce((a, p) => a + (status[p.id]?.queue_min ?? 0), 0) / queuePois.length : 0;
-  const revenue = orders.reduce((a, o) => a + Number(o.total), 0);
+  const revenue = orders.filter((o) => o.status !== 'cancelled').reduce((a, o) => a + Number(o.total), 0);
   const pointsIssued = points.filter((p) => p.delta > 0).reduce((a, p) => a + p.delta, 0);
-  const activeOrders = orders.filter((o) => o.status !== 'picked_up');
+  const activeOrders = orders.filter((o) => o.status !== 'picked_up' && o.status !== 'cancelled');
   const playing = stages.map((st) => ({ st, set: sets.find((x) => x.stage_id === st.id && setStart(x) <= clock.now_min && setEnd(x) > clock.now_min) }));
 
   return (
@@ -106,6 +107,13 @@ export default function OrganizerScreen() {
           <Scenario title="Sensor: WC Center full" sub="Toilet sensor reports packed area" onPress={() => run('Scenario', () => sensorFull('wc_center'))} />
           <Scenario title="Reset demo (21:30)" danger onPress={() => run('Reset', resetDemo)} />
         </View>
+
+        {/* brand partners (brand drops) */}
+        <Label>Brand partners</Label>
+        <RowGroup>
+          <Row icon="stats-chart-outline" color={C.gold} title="Sponsor insights" sub="Visits, reach, quiet-hour traffic, € per visit" onPress={() => router.push('/sponsors')} />
+          <Row icon="tablet-landscape-outline" color={C.gold} title="Booth screen" sub="Rotating check-in code, footfall, vouchers" onPress={() => router.push('/booth')} />
+        </RowGroup>
 
         {/* now playing */}
         <Label>Now playing</Label>

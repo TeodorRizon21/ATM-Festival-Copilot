@@ -10,7 +10,9 @@ import { AiBriefing } from '@/components/AiBriefing';
 import { pointsBalance, useFestival, useMe } from '@/store/festival';
 import { useNow, usePlan } from '@/lib/hooks';
 import { fmt } from '@/lib/time';
+import { orderStage } from '@/lib/ordering';
 import { C, F, R, S } from '@/lib/theme';
+import type { Order } from '@/lib/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -22,7 +24,8 @@ export default function HomeScreen() {
   const squad = me?.squad_id ? squads.find((s) => s.id === me.squad_id) : null;
   const members = me?.squad_id ? users.filter((u) => u.squad_id === me.squad_id) : [];
   const next = me && plan && me.squad_id ? (plan.items[me.id] ?? []).find((it) => it.kind === 'set' && it.end > now) : undefined;
-  const order = orders.find((o) => o.user_id === me?.id && o.status !== 'picked_up');
+  const order = orders.find((o) => o.user_id === me?.id && o.status !== 'picked_up' && o.status !== 'cancelled');
+  const orderReady = order ? ['ready', 'late'].includes(orderStage(order, pois.find((p) => p.id === order.poi_id), now).stage) : false;
   const balance = pointsBalance(points, me?.id ?? null);
 
   return (
@@ -33,6 +36,9 @@ export default function HomeScreen() {
           <LiveBadge text={`Live · ${fmt(now)}`} />
           <Title size={50} accent={C.accent}>{`Hey ${me?.name ?? ''}`}</Title>
         </View>
+
+        {/* A ready order is the most urgent thing on the screen; a pending one waits below the plan. */}
+        {order && orderReady && <OrderCard order={order} ready />}
 
         {!squad ? (
           <Card onPress={() => router.push('/squad')} glow={C.squad} style={{ gap: S.sm }}>
@@ -52,6 +58,7 @@ export default function HomeScreen() {
                 <Body dim>Mark sets as MUST or NICE in the line-up and your plan builds itself.</Body>
               </Card>
             )}
+            <AiBriefing />
             <Pressable onPress={() => router.push('/squad')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
               <View style={{ flexDirection: 'row' }}>
                 {members.slice(0, 6).map((u, i) => (
@@ -65,31 +72,35 @@ export default function HomeScreen() {
               </Body>
               <Ionicons name="chevron-forward" size={16} color={C.faint} />
             </Pressable>
-            <AiBriefing />
           </>
         )}
 
-        {order && (
-          <Card onPress={() => router.push('/order')} glow={order.status === 'ready' ? C.accent : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-            <Ionicons name="beer" size={26} color={order.status === 'ready' ? C.accent : C.gold} />
-            <View style={{ flex: 1 }}>
-              <Label color={order.status === 'ready' ? C.accent : C.gold}>{order.status === 'ready' ? 'Ready for pickup' : `Order ${order.status}`}</Label>
-              <Body>
-                {pois.find((p) => p.id === order.poi_id)?.name} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
-              </Body>
-            </View>
-          </Card>
-        )}
+        {order && !orderReady && <OrderCard order={order} ready={false} />}
 
         <Label>Quick actions</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>
-          <Tile icon="beer" color={C.gold} title="Order ahead" sub="Skip the bar queue" onPress={() => router.push('/order')} />
+          <Tile icon="fast-food" color={C.gold} title="Order" sub="Food pickup, prepaid drinks" onPress={() => router.push('/order')} />
           <Tile icon="gift" color={C.pink} title={`${balance} pts`} sub="Rewards" onPress={() => router.push('/rewards')} />
           <Tile icon="map" color={C.accent} title="Live map" sub="Queues right now" onPress={() => router.push('/map')} />
           <Tile icon="film" color={C.ai} title="Relive" sub="Squad aftermovie" onPress={() => router.push('/relive')} />
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function OrderCard({ order, ready }: { order: Order; ready: boolean }) {
+  const { pois } = useFestival();
+  return (
+    <Card onPress={() => router.push('/order')} glow={ready ? C.accent : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+      <Ionicons name="fast-food" size={26} color={ready ? C.accent : C.gold} />
+      <View style={{ flex: 1 }}>
+        <Label color={ready ? C.accent : C.gold}>{ready ? `Ready · code ${order.pickup_code ?? ''}` : `Pickup at ${fmt(order.pickup_min ?? 0)}`}</Label>
+        <Body>
+          {pois.find((p) => p.id === order.poi_id)?.name} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+        </Body>
+      </View>
+    </Card>
   );
 }
 

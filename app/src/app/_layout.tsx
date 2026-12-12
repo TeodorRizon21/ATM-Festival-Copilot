@@ -9,6 +9,7 @@ import { Anton_400Regular } from '@expo-google-fonts/anton';
 import { Inter_400Regular, Inter_600SemiBold, Inter_800ExtraBold, Inter_900Black } from '@expo-google-fonts/inter';
 
 import { useFestival, useMe } from '@/store/festival';
+import { useWalletSync } from '@/store/wallet';
 import { C, S } from '@/lib/theme';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { Onboarding } from '@/components/Onboarding';
@@ -21,6 +22,7 @@ export default function RootLayout() {
   const me = useMe();
   const [fontsLoaded] = useFonts({ Anton_400Regular, Inter_400Regular, Inter_600SemiBold, Inter_800ExtraBold, Inter_900Black });
   const [splashDone, setSplashDone] = useState(false);
+  useWalletSync();
 
   useEffect(() => {
     init();
