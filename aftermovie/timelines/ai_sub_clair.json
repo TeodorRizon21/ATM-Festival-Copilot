@@ -1,0 +1,344 @@
+{
+ "_note": "Written by director.py from hype_30; `why` = score parts (quality, want, story).",
+ "track": "sub_clair-no-copyright-music-620331",
+ "template": "hype_30",
+ "segments": [
+  {
+   "slot": "hook",
+   "clip": "IMG_4830.MOV",
+   "in": 13.8,
+   "beats": 4,
+   "text": "SUMMER '26",
+   "why": {
+    "score": 2.12,
+    "quality": 0.94,
+    "want": 0.79,
+    "story": 0.5,
+    "ai": 0.89
+   }
+  },
+  {
+   "slot": "setting",
+   "clip": "IMG_4824.MOV",
+   "in": 9.05,
+   "beats": 4,
+   "why": {
+    "score": 1.81,
+    "quality": 0.89,
+    "want": 0.79,
+    "story": 0.97,
+    "ai": 0.87
+   }
+  },
+  {
+   "slot": "setting",
+   "clip": "IMG_4840.MOV",
+   "in": 0.55,
+   "beats": 4,
+   "why": {
+    "score": 1.8,
+    "quality": 0.83,
+    "want": 0.84,
+    "story": 0.99,
+    "ai": 0.9
+   }
+  },
+  {
+   "slot": "setting",
+   "clip": "IMG_4851.MOV",
+   "in": 23.8,
+   "beats": 4,
+   "why": {
+    "score": 1.77,
+    "quality": 0.79,
+    "want": 0.86,
+    "story": 1.0,
+    "ai": 0.51
+   }
+  },
+  {
+   "slot": "build",
+   "clip": "IMG_4865.MOV",
+   "in": 20.55,
+   "beats": 2,
+   "why": {
+    "score": 1.5,
+    "quality": 0.88,
+    "want": 0.41,
+    "story": 0.98,
+    "ai": 0.68
+   }
+  },
+  {
+   "slot": "build",
+   "clip": "IMG_4939.MOV",
+   "in": 2.8,
+   "beats": 2,
+   "why": {
+    "score": 1.46,
+    "quality": 0.83,
+    "want": 0.58,
+    "story": 0.57,
+    "ai": 0.98
+   }
+  },
+  {
+   "slot": "build",
+   "clip": "IMG_1990.MOV",
+   "in": 0.3,
+   "beats": 2,
+   "why": {
+    "score": 1.5,
+    "quality": 0.76,
+    "want": 0.79,
+    "story": 0.36,
+    "ai": 0.98
+   }
+  },
+  {
+   "slot": "build",
+   "clip": "IMG_4910.MOV",
+   "in": 6.8,
+   "beats": 2,
+   "why": {
+    "score": 1.52,
+    "quality": 0.74,
+    "want": 0.87,
+    "story": 0.29,
+    "ai": 0.93
+   }
+  },
+  {
+   "slot": "drop_hit",
+   "clip": "IMG_4918.MOV",
+   "in": 1.55,
+   "beats": 2,
+   "fx": "flash",
+   "why": {
+    "score": 2.03,
+    "quality": 0.8,
+    "want": 0.75,
+    "story": 0.82,
+    "ai": 0.88
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4830.MOV",
+   "in": 20.05,
+   "beats": 1,
+   "why": {
+    "score": 1.35,
+    "quality": 0.91,
+    "want": 0.62,
+    "story": 0.65,
+    "ai": 0.93
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4849.MOV",
+   "in": 24.05,
+   "beats": 1,
+   "why": {
+    "score": 1.33,
+    "quality": 0.78,
+    "want": 0.43,
+    "story": 0.71,
+    "ai": 0.99
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4853.MOV",
+   "in": 9.8,
+   "beats": 1,
+   "why": {
+    "score": 1.27,
+    "quality": 0.8,
+    "want": 0.31,
+    "story": 0.75,
+    "ai": 0.66
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4856.MOV",
+   "in": 21.8,
+   "beats": 1,
+   "why": {
+    "score": 1.42,
+    "quality": 0.82,
+    "want": 0.43,
+    "story": 0.85,
+    "ai": 0.55
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4861.MOV",
+   "in": 4.8,
+   "beats": 1,
+   "why": {
+    "score": 1.19,
+    "quality": 0.75,
+    "want": 0.58,
+    "story": 0.78,
+    "ai": 1.0
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4865.MOV",
+   "in": 28.3,
+   "beats": 1,
+   "why": {
+    "score": 1.21,
+    "quality": 0.92,
+    "want": 0.37,
+    "story": 0.83,
+    "ai": 0.52
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4905.MOV",
+   "in": 3.3,
+   "beats": 1,
+   "why": {
+    "score": 1.28,
+    "quality": 0.9,
+    "want": 0.42,
+    "story": 0.99,
+    "ai": 0.4
+   }
+  },
+  {
+   "slot": "drop_fast",
+   "clip": "IMG_4918.MOV",
+   "in": 8.8,
+   "beats": 1,
+   "why": {
+    "score": 1.23,
+    "quality": 0.78,
+    "want": 0.52,
+    "story": 0.93,
+    "ai": 1.0
+   }
+  },
+  {
+   "slot": "drop_tail",
+   "clip": "fcebb457-ac5a-4abb-9d4a-2892511ded7e.MP4",
+   "in": 3.3,
+   "beats": 2,
+   "why": {
+    "score": 1.31,
+    "quality": 0.69,
+    "want": 0.62,
+    "story": 0.41,
+    "ai": 0.98
+   }
+  },
+  {
+   "slot": "drop_tail",
+   "clip": "IMG_4861.MOV",
+   "in": 11.05,
+   "beats": 2,
+   "why": {
+    "score": 1.34,
+    "quality": 0.79,
+    "want": 0.41,
+    "story": 0.73,
+    "ai": 0.95
+   }
+  },
+  {
+   "slot": "drop_tail",
+   "clip": "IMG_4905.MOV",
+   "in": 13.3,
+   "beats": 2,
+   "why": {
+    "score": 1.45,
+    "quality": 0.85,
+    "want": 0.41,
+    "story": 0.91,
+    "ai": 0.77
+   }
+  },
+  {
+   "slot": "breather",
+   "clip": "IMG_4935.MOV",
+   "in": 27.3,
+   "beats": 4,
+   "speed": 0.5,
+   "why": {
+    "score": 1.41,
+    "quality": 0.63,
+    "want": 0.6,
+    "story": 0.98,
+    "ai": 0.54
+   }
+  },
+  {
+   "slot": "breather",
+   "clip": "IMG_4936.MOV",
+   "in": 50.05,
+   "beats": 4,
+   "speed": 0.5,
+   "why": {
+    "score": 1.45,
+    "quality": 0.8,
+    "want": 0.47,
+    "story": 0.92,
+    "ai": 0.15
+   }
+  },
+  {
+   "slot": "breather",
+   "clip": "IMG_4941.MOV",
+   "in": 46.05,
+   "beats": 4,
+   "speed": 0.5,
+   "why": {
+    "score": 1.41,
+    "quality": 0.88,
+    "want": 0.32,
+    "story": 0.94,
+    "ai": 0.09
+   }
+  },
+  {
+   "slot": "group",
+   "clip": "IMG_4894.MOV",
+   "in": 1.55,
+   "beats": 4,
+   "text": "THE SQUAD",
+   "why": {
+    "score": 2.18,
+    "quality": 0.68,
+    "want": 0.93,
+    "story": 0.96,
+    "ai": 0.94
+   }
+  },
+  {
+   "slot": "last",
+   "clip": "IMG_4938.MOV",
+   "in": 1.3,
+   "beats": 4,
+   "fx": "fade_out",
+   "why": {
+    "score": 1.83,
+    "quality": 0.87,
+    "want": 0.87,
+    "story": 0.87,
+    "ai": 0.8
+   }
+  }
+ ],
+ "end_card": {
+  "beats": 4,
+  "title": "#FESTIVALBUDDY",
+  "line": "Edited by AI"
+ }
+}

@@ -239,7 +239,8 @@ def main():
         w = g["why"]
         print(f"  {g['slot']:9s} {g['clip'][:14]:14s} @{g['in']:5.2f}s x{g.get('speed', 1)}  "
               f"score {w['score']:.2f} (q {w['quality']:.2f} want {w['want']:.2f} story {w['story']:.2f} ai {w['ai']:.2f})")
-    print(f"-> {dst.relative_to(HERE) if dst.resolve().is_relative_to(HERE.resolve()) else dst}")
+    d, h = dst.resolve(), HERE.resolve()
+    print(f"-> {d.relative_to(h) if d.is_relative_to(h) else d}")
 
 
 if __name__ == "__main__":
