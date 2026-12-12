@@ -48,7 +48,7 @@ Mount it high, angled about 30–45° down, or film from the side so the line ru
 
 Rows the camera writes carry `source = 'camera'`. The demo simulator (`app/src/lib/sim.ts`) leaves a POI alone while a camera or sensor has updated it in the last 30 s. If the camera stops, the simulator takes the POI back after 30 s, so the map never freezes on stale numbers.
 
-This needs migration `supabase/migrations/20261212110000_poi_status_source.sql`. Until it's applied, `detect.py` pushes without `source` and warns, and the simulator overwrites Bar Nord while the clock plays.
+This needs migration `supabase/migrations/20261212220000_poi_status_source.sql`. Until it's applied, `detect.py` pushes without `source` and warns, and the simulator overwrites Bar Nord while the clock plays.
 
 ## Known gaps (next)
 

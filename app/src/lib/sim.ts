@@ -22,6 +22,20 @@ function realSourceLive(st?: PoiStatus) {
   return !!st?.source && st.source !== 'sim' && Date.now() - Date.parse(st.updated_at) < REAL_SOURCE_FRESH_MS;
 }
 
+let hasSourceColumn = true; // false until migration *_poi_status_source.sql is applied to the DB
+
+/** Write POI status rows. If the DB has no `source` column yet, retry without it, so the simulator
+ *  keeps working on the old schema (it just won't yield to the queue camera until the migration runs). */
+async function upsertStatus(rows: PoiStatus[]) {
+  const strip = () => rows.map(({ source: _source, ...r }) => r);
+  const res = await supabase.from('poi_status').upsert(hasSourceColumn ? rows : strip());
+  if (hasSourceColumn && res.error && res.error.message.includes('source')) {
+    hasSourceColumn = false;
+    return supabase.from('poi_status').upsert(strip());
+  }
+  return res;
+}
+
 /** Advance the festival by `dt` minutes: clock, queues, squad positions. */
 export async function tick(dt: number) {
   const s = useFestival.getState();
@@ -33,12 +47,12 @@ export async function tick(dt: number) {
     .filter((p) => !realSourceLive(s.status[p.id]))
     .map((p) => {
       const occ = stepOccupancy(p, s.status[p.id]?.occupancy ?? 0, from, to - from, w);
-      return { ...computeStatus(p, occ, to, w), source: 'sim', updated_at: new Date().toISOString() };
+      return { ...computeStatus(p, occ, to, w), source: 'sim' as const, updated_at: new Date().toISOString() };
     });
 
   await Promise.all([
     supabase.from('festival_clock').update({ now_min: to, updated_at: new Date().toISOString() }).eq('id', 1),
-    supabase.from('poi_status').upsert(rows),
+    upsertStatus(rows),
     moveSquads(to, to - from),
   ]);
 }
@@ -119,9 +133,9 @@ export async function endSetNow(stageId: string) {
       const closeness = Math.max(0, 1 - dist(stage, p) / 700); // 1 next to the stage, 0 far away
       const surge = playing.expected_crowd * 0.004 * closeness;
       const occ = Math.min(p.capacity * 3, (s.status[p.id]?.occupancy ?? 0) + surge);
-      return { ...computeStatus(p, occ, now, w), source: 'sim', updated_at: new Date().toISOString() };
+      return { ...computeStatus(p, occ, now, w), source: 'sim' as const, updated_at: new Date().toISOString() };
     });
-  await supabase.from('poi_status').upsert(rows);
+  await upsertStatus(rows);
   return playing;
 }
 
@@ -131,9 +145,7 @@ export async function sensorFull(poiId: string) {
   const p = s.pois.find((x) => x.id === poiId);
   if (!p) return;
   const occ = p.capacity * 2;
-  await supabase
-    .from('poi_status')
-    .upsert({ ...computeStatus(p, occ, s.clock.now_min, world()), source: 'sensor', updated_at: new Date().toISOString() });
+  await upsertStatus([{ ...computeStatus(p, occ, s.clock.now_min, world()), source: 'sensor', updated_at: new Date().toISOString() }]);
 }
 
 export async function resetDemo() {
@@ -142,10 +154,10 @@ export async function resetDemo() {
   await Promise.all([
     supabase.from('sets').update({ delay_min: 0 }).gte('start_min', 0),
     supabase.from('festival_clock').update({ now_min: DEMO_START_MIN, running: false }).eq('id', 1),
-    supabase.from('poi_status').upsert(
+    upsertStatus(
       s.pois.map((p) => ({
         ...computeStatus(p, p.type === 'meet' ? 0 : Math.round(p.capacity * 0.15), DEMO_START_MIN, w),
-        source: 'sim',
+        source: 'sim' as const,
         updated_at: new Date().toISOString(),
       })),
     ),
