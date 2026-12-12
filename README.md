@@ -4,6 +4,10 @@
 
 Built at HACKSTAGE 2026 (Live & Festivals challenge). It is designed as a white-label module inside a festival's official app.
 
+## Presentation
+
+Here is the presentation: **[open it in your browser](https://raw.githack.com/TeodorRizon21/ATM-Festival-Copilot/main/pitch/Festival-Buddy-pitch.html)** (file: [`pitch/Festival-Buddy-pitch.html`](pitch/Festival-Buddy-pitch.html)).
+
 ## Repo layout
 
 | Path | What |
