@@ -59,7 +59,7 @@ export type Friendship = { requester: string; addressee: string; status: 'pendin
 export type Priority = 'must' | 'nice';
 export type Pick = { user_id: string; set_id: string; priority: Priority };
 
-export type Location = { user_id: string; x: number; y: number; updated_at: string };
+export type Location = { user_id: string; x: number; y: number; updated_at: string; gps_at?: string | null; accuracy?: number | null };
 
 export type OrderItem = MenuItem & { qty: number };
 export type OrderStatus = 'placed' | 'preparing' | 'ready' | 'picked_up';
@@ -94,3 +94,19 @@ export type Aftermovie = {
   caption: string | null;
   created_at: string;
 };
+
+export type MessageKind = 'text' | 'quick' | 'meet' | 'alert';
+export type Message = {
+  id: string;
+  squad_id: string | null; // null = festival-wide alert
+  user_id: string | null;
+  kind: MessageKind;
+  body: string;
+  poi_id: string | null;
+  meet_min: number | null;
+  x: number | null;
+  y: number | null;
+  created_at: string;
+};
+
+export type SquadRead = { user_id: string; squad_id: string; read_at: string };

@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { Avatar, Body, Header, Label, Pill, Row, RowGroup, Shard } from '@/components/ui';
+import { useGpsStatus } from '@/components/LiveLocation';
+import { useLocation } from '@/store/location';
 import { friendLists, pointsBalance, useFestival, useMe } from '@/store/festival';
 import { C, F, S } from '@/lib/theme';
 
@@ -39,6 +41,8 @@ export default function MeScreen() {
           <Stat value={String(friends)} label="Friends" color={C.squad} />
         </View>
 
+        <LocationRow />
+
         <RowGroup>
           <Row icon="create-outline" title="Edit profile" sub="Name, username, colour, music" onPress={() => router.push('/profile')} />
           <Row icon="gift-outline" color={C.gold} title="Rewards" sub={`${balance} points to spend`} onPress={() => router.push('/rewards')} />
@@ -69,5 +73,21 @@ function Stat({ value, label, color }: { value: string; label: string; color: st
       <Text style={{ color, fontFamily: F.display, fontSize: 34, lineHeight: 44 }}>{value}</Text>
       <Label>{label}</Label>
     </View>
+  );
+}
+
+function LocationRow() {
+  const { sharing, setSharing } = useLocation();
+  const gps = useGpsStatus();
+  return (
+    <RowGroup>
+      <Row
+        icon={gps.live ? 'navigate' : 'navigate-outline'}
+        color={gps.live ? C.accent : C.faint}
+        title="Share my location"
+        sub={gps.text}
+        right={<Pill small text={sharing ? 'On' : 'Off'} filled={sharing} color={sharing ? C.accent : C.faint} onPress={() => setSharing(!sharing)} />}
+      />
+    </RowGroup>
   );
 }

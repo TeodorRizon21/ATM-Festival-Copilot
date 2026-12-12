@@ -1,6 +1,7 @@
 // Single app store: festival data loaded once, then kept live through Supabase Realtime.
 // Identity: a real account (Supabase Auth, users.id = auth uid) or, for the jury demo, a seeded demo person.
 import { create } from 'zustand';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
@@ -12,6 +13,8 @@ import type {
   FestivalSet,
   Friendship,
   Location,
+  Message,
+  MessageKind,
   Order,
   OrderItem,
   Pick,
@@ -21,12 +24,14 @@ import type {
   Priority,
   Reward,
   Squad,
+  SquadRead,
   Stage,
   User,
 } from '@/lib/types';
 
 const DEMO_KEY = 'festival-buddy:demo-user';
 const INTRO_KEY = 'festival-buddy:intro-seen';
+const OUTBOX_KEY = 'festival-buddy:outbox';
 
 export type ProfilePatch = Partial<{ name: string; username: string; avatar_color: string; genres: string[]; bio: string | null }>;
 type Result = { ok: true } | { ok: false; error: string };
@@ -54,7 +59,16 @@ type State = {
   aftermovies: Aftermovie[];
   clock: Clock;
   briefing: { key: string; data: PlanExplanation } | null;
+  messages: Message[];
+  reads: SquadRead[];
+  /** messages written but not yet on the server (no signal); kept on the phone */
+  outbox: Message[];
+  online: boolean;
+  /** demo switch: pretend the phone is in a dead zone */
+  deadZone: boolean;
 };
+
+export type MessageDraft = { kind: MessageKind; body: string; poi_id?: string | null; meet_min?: number | null };
 
 type Actions = {
   init: () => Promise<void>;
@@ -77,6 +91,11 @@ type Actions = {
   placeOrder: (poiId: string, items: OrderItem[], pickupMin: number | null) => Promise<Order | null>;
   addPoints: (delta: number, reason: string, sponsor?: string | null) => Promise<void>;
   setBriefing: (b: { key: string; data: PlanExplanation } | null) => void;
+  sendMessage: (draft: MessageDraft) => Promise<void>;
+  sendAlert: (body: string) => Promise<Result>;
+  flushOutbox: () => Promise<void>;
+  markRead: () => Promise<void>;
+  setDeadZone: (on: boolean) => Promise<void>;
 };
 
 let channel: RealtimeChannel | null = null;
@@ -117,13 +136,19 @@ export const useFestival = create<State & Actions>((set, get) => ({
   aftermovies: [],
   clock: { now_min: 0, running: false, speed: 1 },
   briefing: null,
+  messages: [],
+  reads: [],
+  outbox: [],
+  online: true,
+  deadZone: false,
 
   init: async () => {
     try {
-      const [demoId, intro, session, stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock] =
+      const [demoId, intro, outboxRaw, session, stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock, messages, reads] =
         await Promise.all([
           AsyncStorage.getItem(DEMO_KEY),
           AsyncStorage.getItem(INTRO_KEY),
+          AsyncStorage.getItem(OUTBOX_KEY),
           supabase.auth.getSession(),
           supabase.from('stages').select('*'),
           supabase.from('sets').select('*').order('start_min'),
@@ -139,8 +164,10 @@ export const useFestival = create<State & Actions>((set, get) => ({
           supabase.from('points_ledger').select('*').order('created_at', { ascending: false }),
           supabase.from('aftermovies').select('*').order('created_at', { ascending: false }),
           supabase.from('festival_clock').select('*').eq('id', 1).single(),
+          fetchMessages(),
+          supabase.from('squad_reads').select('*'),
         ]);
-      const firstError = [stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock]
+      const firstError = [stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock, messages, reads]
         .map((r) => r.error)
         .find(Boolean);
       if (firstError) throw firstError;
@@ -168,8 +195,12 @@ export const useFestival = create<State & Actions>((set, get) => ({
         points: points.data ?? [],
         aftermovies: aftermovies.data ?? [],
         clock: clock.data ?? get().clock,
+        messages: messages.data ?? [],
+        reads: reads.data ?? [],
+        outbox: parseOutbox(outboxRaw),
       });
       subscribe();
+      startOutboxLoop();
       supabase.auth.onAuthStateChange((_e, s) => {
         const u = s?.user ?? null;
         set({ authId: u?.id ?? null, authEmail: u?.email ?? null, meId: u?.id ?? get().demoId, briefing: null });
@@ -356,7 +387,135 @@ export const useFestival = create<State & Actions>((set, get) => ({
   },
 
   setBriefing: (b) => set({ briefing: b }),
+
+  sendMessage: async (draft) => {
+    const s = get();
+    const me = s.users.find((u) => u.id === s.meId);
+    if (!me?.squad_id) return;
+    const loc = s.locations[me.id];
+    const msg: Message = {
+      id: uuid(),
+      squad_id: me.squad_id,
+      user_id: me.id,
+      kind: draft.kind,
+      body: draft.body.trim().slice(0, 500),
+      poi_id: draft.poi_id ?? null,
+      meet_min: draft.meet_min ?? null,
+      x: loc?.x ?? null,
+      y: loc?.y ?? null,
+      created_at: new Date().toISOString(),
+    };
+    if (!msg.body) return;
+    // write to the phone first, then try the network: nothing is lost if the signal drops mid-send
+    await saveOutbox([...get().outbox, msg]);
+    await get().flushOutbox();
+  },
+
+  sendAlert: async (body) => {
+    const msg = { id: uuid(), squad_id: null, user_id: null, kind: 'alert' as const, body: body.trim().slice(0, 500), created_at: new Date().toISOString() };
+    if (!msg.body) return { ok: false, error: 'Write the alert first' };
+    const { data, error } = await supabase.from('messages').insert(msg).select().single();
+    if (error) return { ok: false, error: error.message };
+    set({ messages: upsert(get().messages, data as Message, (m) => m.id) });
+    return { ok: true };
+  },
+
+  flushOutbox: async () => {
+    if (flushing || get().deadZone || get().outbox.length === 0) return;
+    flushing = true;
+    try {
+      for (const msg of get().outbox) {
+        // upsert on the client id: a resend after a timeout can't create a duplicate
+        const { data, error } = await withTimeout(supabase.from('messages').upsert(msg, { onConflict: 'id' }).select().single(), 8000);
+        if (error || !data) {
+          set({ online: false });
+          retryLater();
+          return;
+        }
+        retryDelay = 2000;
+        set({ online: true, messages: upsert(get().messages, data as Message, (m) => m.id) });
+        await saveOutbox(get().outbox.filter((m) => m.id !== msg.id));
+      }
+    } finally {
+      flushing = false;
+    }
+  },
+
+  markRead: async () => {
+    const s = get();
+    const squadId = s.users.find((u) => u.id === s.meId)?.squad_id;
+    if (!s.meId || !squadId || s.deadZone) return;
+    const row = { user_id: s.meId, squad_id: squadId, read_at: new Date().toISOString() };
+    set({ reads: upsert(s.reads, row, rkey) });
+    await supabase.from('squad_reads').upsert(row);
+  },
+
+  setDeadZone: async (on) => {
+    set({ deadZone: on, online: !on });
+    if (!on) {
+      // back in signal: catch up on what we missed, then send what's waiting
+      const { data } = await fetchMessages();
+      if (data) set({ messages: data });
+      await get().flushOutbox();
+    }
+  },
 }));
+
+// ---------- squad comms helpers ----------
+let flushing = false;
+let retryDelay = 2000;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+const rkey = (r: SquadRead) => `${r.user_id}:${r.squad_id}`;
+
+const fetchMessages = () => supabase.from('messages').select('*').order('created_at', { ascending: true }).limit(500);
+
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+function parseOutbox(raw: string | null): Message[] {
+  try {
+    const v = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveOutbox(outbox: Message[]) {
+  useFestival.setState({ outbox });
+  await AsyncStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+}
+
+function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T | { data: null; error: Error }> {
+  return Promise.race([Promise.resolve(p), new Promise<{ data: null; error: Error }>((r) => setTimeout(() => r({ data: null, error: new Error('timeout') }), ms))]);
+}
+
+/** Back off 2s, 4s, 8s ... up to 30s between attempts while the network is down. */
+function retryLater() {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    useFestival.getState().flushOutbox();
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 30000);
+}
+
+let loopStarted = false;
+function startOutboxLoop() {
+  if (loopStarted) return;
+  loopStarted = true;
+  const kick = () => {
+    retryDelay = 2000;
+    useFestival.getState().flushOutbox();
+  };
+  AppState.addEventListener('change', (st) => st === 'active' && kick());
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', kick);
+  kick();
+}
 
 async function setSquad(userId: string, squadId: string | null) {
   const s = useFestival;
@@ -414,6 +573,14 @@ function subscribe() {
         s.setState({ friendships: upsert(list, payload.new as Friendship, fkey) });
       }
     })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, ({ new: row }) => {
+      const r = row as Message;
+      if (r?.id && !s.getState().deadZone) s.setState({ messages: upsert(s.getState().messages, r, (x) => x.id) });
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'squad_reads' }, ({ new: row }) => {
+      const r = row as SquadRead;
+      if (r?.user_id && !s.getState().deadZone) s.setState({ reads: upsert(s.getState().reads, r, rkey) });
+    })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'picks' }, (payload) => {
       const picks = s.getState().picks;
       if (payload.eventType === 'DELETE') {
@@ -424,7 +591,15 @@ function subscribe() {
         s.setState({ picks: upsert(picks, r, (p) => `${p.user_id}:${p.set_id}`) });
       }
     })
-    .subscribe();
+    .subscribe((status) => {
+      if (s.getState().deadZone) return;
+      if (status === 'SUBSCRIBED') {
+        s.setState({ online: true });
+        s.getState().flushOutbox();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        s.setState({ online: false });
+      }
+    });
 }
 
 // ---------- selectors ----------
@@ -448,4 +623,20 @@ export function friendLists(friendships: Friendship[], users: User[], me: string
     else outgoing.push(other);
   }
   return { friends, incoming, outgoing };
+}
+
+// ---------- squad comms selectors ----------
+/** This squad's chat plus festival-wide alerts, oldest first, with messages still waiting to send. */
+export function squadThread(messages: Message[], outbox: Message[], squadId: string | null | undefined) {
+  if (!squadId) return [];
+  const sent = messages.filter((m) => m.squad_id === squadId || m.squad_id === null);
+  const ids = new Set(sent.map((m) => m.id));
+  const waiting = outbox.filter((m) => m.squad_id === squadId && !ids.has(m.id));
+  return [...sent, ...waiting].sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+export function unreadCount(messages: Message[], reads: SquadRead[], me: string | null, squadId: string | null | undefined) {
+  if (!me || !squadId) return 0;
+  const readAt = reads.find((r) => r.user_id === me && r.squad_id === squadId)?.read_at ?? '';
+  return messages.filter((m) => (m.squad_id === squadId || m.squad_id === null) && m.user_id !== me && m.created_at > readAt).length;
 }

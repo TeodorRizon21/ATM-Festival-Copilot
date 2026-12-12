@@ -4,8 +4,9 @@ import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFestival, friendLists } from '@/store/festival';
+import { useFestival, friendLists, unreadCount } from '@/store/festival';
 import { C, F } from '@/lib/theme';
+import { LiveLocation } from '@/components/LiveLocation';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[] = [
@@ -19,7 +20,11 @@ const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[]
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const requests = useFestival((s) => friendLists(s.friendships, s.users, s.meId).incoming.length);
+  const unread = useFestival((s) => unreadCount(s.messages, s.reads, s.meId, s.users.find((u) => u.id === s.meId)?.squad_id));
+  const badge = requests + unread;
   return (
+    <>
+    <LiveLocation />
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -39,13 +44,14 @@ export default function TabsLayout() {
           name={t.name}
           options={{
             title: t.title,
-            tabBarBadge: t.name === 'squad' && requests ? requests : undefined,
+            tabBarBadge: t.name === 'squad' && badge ? badge : undefined,
             tabBarBadgeStyle: { backgroundColor: C.ai, color: '#1A0420', fontFamily: F.black, fontSize: 10 },
             tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? t.icon : t.iconOff} color={color as string} focused={focused} />,
           }}
         />
       ))}
     </Tabs>
+    </>
   );
 }
 

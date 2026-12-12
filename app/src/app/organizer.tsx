@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap } from '@/components/FestivalMap';
-import { Body, Card, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
+import { Body, Button, Card, Field, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { supabase } from '@/lib/supabase';
 import { level } from '@/lib/crowd';
@@ -85,6 +85,8 @@ export default function OrganizerScreen() {
           <Kpi label="App orders" value={`${orders.length} · ${revenue.toFixed(0)} lei`} />
           <Kpi label="Points issued" value={pointsIssued.toLocaleString()} />
         </View>
+
+        <AlertCard />
 
         {/* scenarios */}
         <Label>Scenarios</Label>
@@ -193,5 +195,40 @@ function Scenario({ title, sub, onPress, danger }: { title: string; sub?: string
       <Text style={{ color: danger ? C.high : C.text, fontWeight: '900', textTransform: 'uppercase' }}>▶ {title}</Text>
       {sub && <Body dim style={{ fontSize: 12 }}>{sub}</Body>}
     </Pressable>
+  );
+}
+
+const ALERTS = [
+  'Storm coming in 20 min: head to covered areas near the Main Arena.',
+  'Lake Stage is running 20 min late.',
+  'Lost something? Lost & found is at the Info point by the Main Gate.',
+  'Free water refill at both water points, stay hydrated.',
+];
+
+/** Festival-wide alert: lands in every squad chat, and waits on phones that are out of signal. */
+function AlertCard() {
+  const { sendAlert } = useFestival();
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const send = async () => {
+    const r = await sendAlert(text);
+    if (r.ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setText('');
+      setMsg({ ok: true, text: 'Sent to every squad chat' });
+    } else setMsg({ ok: false, text: r.error });
+  };
+  return (
+    <Card glow={C.ai} style={{ gap: S.md }}>
+      <Label color={C.ai}>Send alert to all squads</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {ALERTS.map((a) => (
+          <Pill key={a} small text={a.split(':')[0].split('.')[0]} color={C.ai} onPress={() => { setText(a); setMsg(null); }} />
+        ))}
+      </View>
+      <Field label="Alert" value={text} onChangeText={(t) => { setText(t); setMsg(null); }} placeholder="What should everyone know?" multiline />
+      <Button title="Send alert" color={C.ai} disabled={!text.trim()} onPress={send} />
+      {msg && <Body style={{ color: msg.ok ? C.accent : C.high, fontSize: 13 }}>{msg.text}</Body>}
+    </Card>
   );
 }
