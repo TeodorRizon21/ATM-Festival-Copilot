@@ -64,7 +64,47 @@ class Pool:
         n_s = len(luma)
         f["early"] = np.full(n_s, 1 - r)
         f["late"] = np.full(n_s, r)
+
+        # Claude's tags (tag.py) win near the frames it saw; far from a tagged frame the signals above decide.
+        ai = ai_curves(c, n_s)
+        w = ai.pop("weight")
+        f["ai"] = w
+        f["quality"] = (1 - 0.5 * w) * f["quality"] + 0.5 * w * ai["quality"]
+        for key, share in (("energy", 0.6), ("faces", 0.7), ("pyro", 0.7), ("wide", 0.6)):
+            f[key] = (1 - share * w) * f[key] + share * w * ai[key]
         return f
+
+
+PYRO = {"pyro", "fireworks", "confetti", "sparks"}
+WIDE = {"wide", "stage_wide", "crowd", "light_show", "phone_lights", "sky"}
+
+
+def ai_curves(c: dict, n_s: int) -> dict:
+    """Per-sample AI scores from the nearest tagged frame, with a weight that fades over ~1.5 s from it."""
+    f = OUT / "tags" / f"{Path(c['file']).stem}.json"
+    zero = {k: np.zeros(n_s) for k in ("weight", "quality", "energy", "faces", "pyro", "wide")}
+    if not f.exists():
+        return zero
+    tags = json.loads(f.read_text())
+    if not tags.get("ai") or not tags.get("frames"):
+        return zero
+    times = tags["times"]
+    frames = {fr["index"]: fr for fr in tags["frames"]}
+    t = np.arange(n_s) / c["rate"]
+    out = {k: np.zeros(n_s) for k in zero}
+    for i, ti in enumerate(t):
+        j = int(np.argmin([abs(ti - x) for x in times]))
+        fr = frames.get(j + 1)
+        if fr is None:
+            continue
+        tg = set(fr["tags"])
+        out["weight"][i] = float(np.exp(-((ti - times[j]) / 1.5) ** 2))
+        out["quality"][i] = fr["highlight"] / 10 * (1.0 if fr["usable"] else 0.3) + (0.15 if fr["index"] == tags.get("best_frame") else 0)
+        out["energy"][i] = fr["energy"] / 10
+        out["faces"][i] = fr["faces"] / 10
+        out["pyro"][i] = 1.0 if tg & PYRO else 0.0
+        out["wide"][i] = (1.0 if tg & WIDE else 0.0) * (1 - fr["faces"] / 10)
+    return out
 
 
 def window(f: dict, key: str, t: float, need: float, rate: int) -> float:
@@ -97,7 +137,8 @@ def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict)
                     score -= 0.25          # prefer a new clip over a second shot from the same one
                 if speed < 1 and sp >= 1:
                     score -= 0.3           # slow-mo slot, but this clip is too low fps for smooth slow-mo
-                yield score, name, round(t, 2), sp, {"quality": round(q, 2), "want": round(float(w), 2), "story": round(story, 2)}
+                yield score, name, round(t, 2), sp, {"quality": round(q, 2), "want": round(float(w), 2), "story": round(story, 2),
+                                                     "ai": round(window(f, "ai", t, need, rate), 2)}
             t += STEP
 
 
@@ -191,13 +232,14 @@ def main():
     dst.write_text(json.dumps(tl, indent=1))
     used = {g["clip"] for g in tl["segments"]}
     minutes = sum(c["duration"] for c in clips) / 60
-    print(f"Watched {len(clips)} clips / {minutes:.1f} min, picked {len(tl['segments'])} moments from {len(used)} clips "
-          f"on {track['file']} ({track['bpm']} BPM)")
+    tagged = sum(1 for c in clips if (OUT / "tags" / f"{Path(c['file']).stem}.json").exists())
+    print(f"Watched {len(clips)} clips / {minutes:.1f} min ({tagged} tagged by Claude), picked {len(tl['segments'])} moments "
+          f"from {len(used)} clips on {track['file']} ({track['bpm']} BPM)")
     for g in tl["segments"]:
         w = g["why"]
         print(f"  {g['slot']:9s} {g['clip'][:14]:14s} @{g['in']:5.2f}s x{g.get('speed', 1)}  "
-              f"score {w['score']:.2f} (q {w['quality']:.2f} want {w['want']:.2f} story {w['story']:.2f})")
-    print(f"-> {dst.relative_to(HERE)}")
+              f"score {w['score']:.2f} (q {w['quality']:.2f} want {w['want']:.2f} story {w['story']:.2f} ai {w['ai']:.2f})")
+    print(f"-> {dst.relative_to(HERE) if dst.resolve().is_relative_to(HERE.resolve()) else dst}")
 
 
 if __name__ == "__main__":

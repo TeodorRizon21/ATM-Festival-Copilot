@@ -470,7 +470,8 @@
   // The functions only read the request body and hold no user data; the Anthropic key stays server-side.
   "functions": {
     "plan-explain": { "verify_jwt": false },
-    "assistant": { "verify_jwt": false }
+    "assistant": { "verify_jwt": false },
+    "tag-clips": { "verify_jwt": false }
   },
 
   "analytics": {
