@@ -51,7 +51,7 @@ Useful flags:
 
 - `synth.py` simulates the whole night (18:00 → 04:00) minute by minute from the line-up, with random arrivals and service, so queues are bumpy and no two bars move together. Each CSV is `festival_min, time, people` (the true number in the queue). `traces/overview.png` plots them all.
 - `replay.py` reads the festival clock, takes the true count for that minute and turns it into what YOLO would report: people hidden behind others in a dense queue (up to 30 % missed), the odd false detection, someone walking in front of the lens. Then it runs **the same smoothing, wait, forecast and push as `detect.py`**. No camera, video or GPU needed.
-- Replay rows say `source = 'replay'`, and the app tags them **"Camera replay"**, never "Live camera". Needs migration `supabase/migrations/20261213010000_poi_status_replay_source.sql`; without it the push fails with a message saying so.
+- Replay rows say `source = 'replay'`, and the app tags them **"Camera replay"**, never "Live camera". Needs migration `supabase/migrations/20261213020000_poi_status_replay_source.sql`; without it the push fails with a message saying so.
 - Use it as the camera backup in the demo (no watermarked clip needed), or to test the pipeline without a webcam. Re-run `synth.py` after the line-up changes (delays are baked into the files).
 - The simulator still drives every POI nobody replays. That's on purpose: it reacts to the organizer's scenarios ("End set now", delays), and a replayed POI doesn't.
 

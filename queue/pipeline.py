@@ -15,7 +15,7 @@ import requests
 from common import supabase_config
 from crowd_model import FORECAST_MIN, World, fmt, load_world, read_clock
 
-SOURCE_MIGRATION = "supabase/migrations/20261213010000_poi_status_replay_source.sql"
+SOURCE_MIGRATION = "supabase/migrations/20261213020000_poi_status_replay_source.sql"
 
 
 class Smoother:
