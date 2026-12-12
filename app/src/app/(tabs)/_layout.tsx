@@ -28,6 +28,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true, // keep the chat composer right above the keyboard
         sceneStyle: { backgroundColor: C.bg },
         tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.border, height: 62 + insets.bottom, paddingTop: 6 },
         tabBarActiveTintColor: C.accent,

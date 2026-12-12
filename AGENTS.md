@@ -36,7 +36,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
   - Mood: pure black `#050505`, one neon green accent `#39FF88`, magenta `#E24CF8` = anything AI, lilac `#C1A5FC` = squad, gold `#FFC94D` = rewards/points.
   - Headings: Anton, uppercase (`Title`/`Display`); body: Inter. Keep Title line heights as they are (text used to get cut off).
   - Brand: `components/Brand.tsx` (`PinMark`, `Wordmark`, `LogoHorizontal`), assets in `app/assets/brand/`.
-- **Screens:** `SafeAreaView` + `ScrollView` with `padding: S.lg, gap: S.lg`, a `Header` at the top (`back` for stack screens). Tabs live in `app/src/app/(tabs)/`; stack screens (chat, profile, order, rewards, organizer) in `app/src/app/`.
+- **Screens:** `SafeAreaView` + `ScrollView` with `padding: S.lg, gap: S.lg`, a `Header` at the top (`back` for stack screens). Tabs live in `app/src/app/(tabs)/`; stack screens (squad-manage, profile, order, rewards, organizer) in `app/src/app/`.
 - **UI copy:** short, plain English, second person, sentence case ("Join or create a squad first"). Say what happens, no jargon.
 - **Data writes:** optimistic local update, then Supabase; Realtime confirms. Client-generated ids where a resend could duplicate (see chat outbox).
 - **Bad signal is a feature:** anything social should still work when the network drops (save on the phone first, retry with backoff, show ⏳ / "waiting for signal").
@@ -54,7 +54,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 ## Git and branches
 
 - Feature branches, merged into `main` when they work; teammates pull `main`. Before merging, `git fetch` and check whether `main` moved (teammates push to it).
-- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (`app/src/app/chat.tsx`, `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter. All migration files on `main` match the database, so `db push` from `main` works again.
+- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (chat is the Squad tab `app/src/app/(tabs)/squad.tsx`; members and friends in `squad-manage.tsx` + `components/SquadManage.tsx`; `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter. All migration files on `main` match the database, so `db push` from `main` works again.
 - **Current focus: test squad chat and live GPS on real phones before adding new features.** Prefer fixing what testing finds over building new things.
 
 ## Ideas not built yet
