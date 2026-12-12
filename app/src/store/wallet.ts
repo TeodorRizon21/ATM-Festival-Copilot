@@ -15,6 +15,8 @@ type State = {
   userId: string | null;
   ledger: WalletEntry[];
   tokens: DrinkToken[];
+  /** festival bracelet id (FB-XXXX); prepaid drinks ride on it */
+  bracelet: string | null;
   loaded: boolean;
 };
 
@@ -28,6 +30,9 @@ type Actions = {
   collect: (poiId: string, code: string) => Promise<Result<Order>>;
   redeem: (poiId: string, code: string) => Promise<Result<DrinkToken>>;
   setDelay: (poiId: string, delay: number) => Promise<Result>;
+  linkBracelet: () => Promise<Result>;
+  /** DEMO stand-in for holding the bracelet to a bar's reader (Expo Go can't read NFC) */
+  tapAt: (poiId: string) => Promise<Result<DrinkToken>>;
 };
 
 let channel: RealtimeChannel | null = null;
@@ -40,19 +45,21 @@ export const useWallet = create<State & Actions>((set, get) => ({
   userId: null,
   ledger: [],
   tokens: [],
+  bracelet: null,
   loaded: false,
 
   load: async (userId) => {
     if (get().userId === userId && get().loaded) return;
-    set({ userId, ledger: [], tokens: [], loaded: false });
+    set({ userId, ledger: [], tokens: [], bracelet: null, loaded: false });
     channel?.unsubscribe();
     channel = null;
     if (!userId) return;
-    const [ledger, tokens] = await Promise.all([
+    const [ledger, tokens, bracelet] = await Promise.all([
       supabase.from('wallet_ledger').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
       supabase.from('drink_tokens').select('*').eq('user_id', userId).order('bought_at', { ascending: false }),
+      supabase.from('bracelets').select('uid').eq('user_id', userId).maybeSingle(),
     ]);
-    set({ ledger: ledger.data ?? [], tokens: tokens.data ?? [], loaded: true });
+    set({ ledger: ledger.data ?? [], tokens: tokens.data ?? [], bracelet: bracelet.data?.uid ?? null, loaded: true });
     channel = supabase
       .channel(`wallet-${userId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wallet_ledger', filter: `user_id=eq.${userId}` }, ({ new: r }) =>
@@ -114,6 +121,21 @@ export const useWallet = create<State & Actions>((set, get) => ({
     const { data, error } = await supabase.rpc('drink_redeem', { p_poi: poiId, p_code: code });
     if (error) return { ok: false, error: msg(error) };
     return { ok: true, data: data as DrinkToken };
+  },
+
+  linkBracelet: async () => {
+    const { data, error } = await supabase.rpc('bracelet_link');
+    if (error) return { ok: false, error: msg(error) };
+    set({ bracelet: data as string });
+    return { ok: true, data: null };
+  },
+
+  tapAt: async (poiId) => {
+    const { data, error } = await supabase.rpc('bracelet_tap', { p_poi: poiId });
+    if (error) return { ok: false, error: msg(error) };
+    const t = data as DrinkToken;
+    set({ tokens: upsert(get().tokens, t) });
+    return { ok: true, data: t };
   },
 
   setDelay: async (poiId, delay) => {

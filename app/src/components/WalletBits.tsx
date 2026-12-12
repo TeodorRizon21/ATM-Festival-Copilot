@@ -12,7 +12,7 @@ export function TokenCard({ token }: { token: DrinkToken }) {
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
       <View style={{ flex: 1 }}>
         <Display size={20}>{token.item_name}</Display>
-        <Body dim style={{ fontSize: 12 }}>Any bar that serves it · paid {fmtCredits(Number(token.price))} credits</Body>
+        <Body dim style={{ fontSize: 12 }}>Any bar that serves it · backup code if the bracelet won't tap</Body>
       </View>
       <CodeBox code={token.code} color={C.nice} />
     </Card>

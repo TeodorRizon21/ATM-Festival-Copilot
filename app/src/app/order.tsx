@@ -114,7 +114,7 @@ export default function OrderScreen() {
       if (ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setCart({});
-        Alert.alert('Drinks paid', 'Show the code at any bar that serves it. The bartender pours, no paying at the bar.');
+        Alert.alert('Drinks paid', 'They are on your bracelet. Tap it at any bar that serves them, the bartender pours. No bracelet? Show the code.');
       }
     }
     setSending(false);
@@ -152,7 +152,7 @@ export default function OrderScreen() {
         )}
         {myTokens.length > 0 && (
           <View style={{ gap: S.sm }}>
-            <Label>Your drinks · show the code at the bar</Label>
+            <Label>Your drinks · tap your bracelet at the bar</Label>
             {myTokens.slice(0, 4).map((t) => (
               <TokenCard key={t.id} token={t} />
             ))}
@@ -191,7 +191,7 @@ export default function OrderScreen() {
 
         {kind === 'bar' && (
           <Body dim style={{ fontSize: 13 }}>
-            Bars don't take pickup orders, that would add a second line. Pay now and show the code at any bar that serves the drink. Paying is the slow part, so you get served faster.
+            Bars don't take pickup orders, that would add a second line. Pay now, then tap your bracelet at any bar that serves the drink. Paying is the slow part, so you get served faster.
           </Body>
         )}
 

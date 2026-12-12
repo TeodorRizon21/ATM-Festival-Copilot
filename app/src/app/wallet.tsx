@@ -11,6 +11,7 @@ import { Body, Button, Card, Display, Header, Label, Pill, Shard } from '@/compo
 import { useFestival } from '@/store/festival';
 import { useBalance, useWallet } from '@/store/wallet';
 import { TokenCard, fmtCredits } from '@/components/WalletBits';
+import { BraceletCard } from '@/components/BraceletCard';
 import { C, S } from '@/lib/theme';
 import type { WalletEntry } from '@/lib/types';
 
@@ -67,9 +68,11 @@ export default function WalletScreen() {
           <Label style={{ fontSize: 9, textAlign: 'center', color: C.faint }}>Demo: no real money moves. Unused credits are refunded after the festival.</Label>
         </View>
 
+        <BraceletCard />
+
         {active.length > 0 && (
           <View style={{ gap: S.sm }}>
-            <Label>Your drinks · show the code at the bar</Label>
+            <Label>Your drinks · no bracelet? show the code</Label>
             {active.map((t) => (
               <TokenCard key={t.id} token={t} />
             ))}
