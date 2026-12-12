@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, View } from 'react-native';
 import { Tabs } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFestival, friendLists } from '@/store/festival';
@@ -25,7 +28,11 @@ export default function TabsLayout() {
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.faint,
         tabBarLabelStyle: { fontFamily: F.black, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' },
-      }}>
+        // the new tab slides in from the side you tapped, the old one drifts out and fades
+        transitionSpec: { animation: 'timing', config: { duration: 280, easing: Easing.out(Easing.cubic) } },
+        sceneStyleInterpolator: slideFade,
+      }}
+      screenListeners={{ tabPress: () => Haptics.selectionAsync() }}>
       {TABS.map((t) => (
         <Tabs.Screen
           key={t.name}
@@ -34,10 +41,51 @@ export default function TabsLayout() {
             title: t.title,
             tabBarBadge: t.name === 'squad' && requests ? requests : undefined,
             tabBarBadgeStyle: { backgroundColor: C.ai, color: '#1A0420', fontFamily: F.black, fontSize: 10 },
-            tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? t.icon : t.iconOff} color={color as string} size={23} />,
+            tabBarIcon: ({ color, focused }) => <TabIcon name={focused ? t.icon : t.iconOff} color={color as string} focused={focused} />,
           }}
         />
       ))}
     </Tabs>
+  );
+}
+
+type Progress = { current: { progress: Animated.AnimatedInterpolation<number> } };
+
+/** progress: -1 = tab to the left, 0 = on screen, 1 = tab to the right. */
+function slideFade({ current }: Progress) {
+  return {
+    sceneStyle: {
+      opacity: current.progress.interpolate({ inputRange: [-1, -0.5, 0, 0.5, 1], outputRange: [0, 0.4, 1, 0.4, 0] }),
+      transform: [
+        { translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [-60, 0, 60] }) },
+        { scale: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.97, 1, 0.97] }) },
+      ],
+    },
+  };
+}
+
+/** Active icon pops up with a spring and gets a neon glow pill behind it. */
+function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
+  const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(v, { toValue: focused ? 1 : 0, friction: 5, tension: 180, useNativeDriver: true }).start();
+  }, [focused, v]);
+  return (
+    <View style={{ alignItems: 'center', justifyContent: 'center', width: 52, height: 30 }}>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: 52,
+          height: 30,
+          borderRadius: 15,
+          backgroundColor: '#39FF881F',
+          opacity: v,
+          transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+        }}
+      />
+      <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}>
+        <Ionicons name={name} color={color} size={23} />
+      </Animated.View>
+    </View>
   );
 }
