@@ -19,7 +19,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 4. **Every AI-assisted part gets one row in `AI_USAGE.md`** (what, which files, how). Add the row in the same commit.
 5. **Claude calls cost credits:** AI features run only when the user presses a button (see `components/AiBriefing.tsx`). Never call Claude automatically on render or on a timer.
 6. **Don't touch teammates' areas** unless the user says so: `app/src/lib/planner.ts`, `crowd.ts`, `hooks.ts`, `sim.ts` (squad planner and queue approximation), `relive.tsx`, `aftermovie/**`. If you need different behaviour, use mock data or a database-side solution, and tell the user.
-7. No filming or tracking real people without consent; demo data uses the fictional demo squad.
+7. No filming or tracking real people without consent. Real users are in the database now: never write test rows under their accounts.
 
 ## Stack
 
@@ -28,7 +28,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 - Backend: Supabase (project ref `hllehmnrqprhoruwbagp`): Postgres, Auth (email/password, email confirmation off), Realtime, Edge Functions (`supabase/functions/*`, Claude model `claude-opus-5-5`). RLS is permissive for the demo (`demo_all_*` policies); say "production: scope to the squad" in comments.
 - Maps: `components/FestivalMap.tsx`, SVG via react-native-svg, units 1000 × 1400 ≈ metres, north up, y grows south.
 - Time: festival minutes after 18:00 (`lib/time.ts`, `fmt(min)`). Festival clock in table `festival_clock`.
-- Identity: real account (`users.id = auth uid`) or a demo person (ids `00000000-0000-0000-0000-0000000000a1`..`a4`: Ana, Mihai, Ioana, Radu; demo squad `…a001`, invite code `BUDDY1`).
+- Identity: real accounts only (`users.id = auth uid`). The old fictional demo squad (Ana, Mihai, Ioana, Radu, ids `00000000-0000-0000-0000-…`, code `BUDDY1`) is still in the database for the organizer simulator, but the store hides it (`isDemo` in `store/festival.ts`) and there is no demo login. Don't seed new fake people; bars, food and the line-up stay as they are.
 
 ## How we write code here
 
@@ -36,7 +36,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
   - Mood: pure black `#050505`, one neon green accent `#39FF88`, magenta `#E24CF8` = anything AI, lilac `#C1A5FC` = squad, gold `#FFC94D` = rewards/points.
   - Headings: Anton, uppercase (`Title`/`Display`); body: Inter. Keep Title line heights as they are (text used to get cut off).
   - Brand: `components/Brand.tsx` (`PinMark`, `Wordmark`, `LogoHorizontal`), assets in `app/assets/brand/`.
-- **Screens:** `SafeAreaView` + `ScrollView` with `padding: S.lg, gap: S.lg`, a `Header` at the top (`back` for stack screens). Tabs live in `app/src/app/(tabs)/`; stack screens (chat, profile, order, rewards, organizer) in `app/src/app/`.
+- **Screens:** `SafeAreaView` + `ScrollView` with `padding: S.lg, gap: S.lg`, a `Header` at the top (`back` for stack screens). Tabs live in `app/src/app/(tabs)/`; stack screens (squad-manage, profile, user/[id] = anyone's profile, order, rewards, organizer). People UI (search, tappable rows, friend pill) lives in `components/People.tsx`: use `PersonRow` / `openProfile` wherever a person is shown in `app/src/app/`.
 - **UI copy:** short, plain English, second person, sentence case ("Join or create a squad first"). Say what happens, no jargon.
 - **Data writes:** optimistic local update, then Supabase; Realtime confirms. Client-generated ids where a resend could duplicate (see chat outbox).
 - **Bad signal is a feature:** anything social should still work when the network drops (save on the phone first, retry with backoff, show ⏳ / "waiting for signal").
@@ -54,7 +54,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 ## Git and branches
 
 - Feature branches, merged into `main` when they work; teammates pull `main`. Before merging, `git fetch` and check whether `main` moved (teammates push to it).
-- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (`app/src/app/chat.tsx`, `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter, with a timetable-based 15-minute forecast, synthetic camera traces + replay (`queue/`) and a "Live camera" tag. All migration files on `main` match the database up to `20261213020000`, so `db push` from `main` works.
+- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (chat is the Squad tab `app/src/app/(tabs)/squad.tsx`; members and friends in `squad-manage.tsx` + `components/SquadManage.tsx`; anyone's profile `user/[id].tsx`; `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter, with a timetable-based 15-minute forecast, synthetic camera traces + replay (`queue/`) and a "Live camera" tag. All migration files on `main` match the database up to `20261213020000`, so `db push` from `main` works.
 - **Current focus: test squad chat and live GPS on real phones before adding new features.** Prefer fixing what testing finds over building new things.
 
 ## Ideas not built yet

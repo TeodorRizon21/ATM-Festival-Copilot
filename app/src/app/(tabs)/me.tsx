@@ -11,7 +11,7 @@ import { C, F, S } from '@/lib/theme';
 
 export default function MeScreen() {
   const me = useMe();
-  const { points, friendships, users, authEmail, demoId, signOut, resetIntro } = useFestival();
+  const { points, friendships, users, authEmail, signOut, resetIntro } = useFestival();
   if (!me) return null;
   const balance = pointsBalance(points, me.id);
   const friends = friendLists(friendships, users, me.id).friends.length;
@@ -57,8 +57,8 @@ export default function MeScreen() {
           <Row
             icon="log-out-outline"
             color={C.high}
-            title={demoId && !authEmail ? 'Leave demo account' : 'Log out'}
-            sub={authEmail ?? 'Demo person'}
+            title="Log out"
+            sub={authEmail ?? undefined}
             onPress={() => Alert.alert('Log out?', undefined, [{ text: 'Cancel', style: 'cancel' }, { text: 'Log out', style: 'destructive', onPress: signOut }])}
           />
         </RowGroup>
