@@ -5,15 +5,20 @@ import { fmt, fmtRange } from './time';
 import { FREE, type Plan, type PlanChange } from './planner';
 import type { FestivalSet, Order, Poi, PoiStatus, Stage, User } from './types';
 
-/** Language of AI answers. The jury is Romanian; switch to 'en' to match the English UI. */
-export const AI_LANGUAGE: 'ro' | 'en' = 'ro';
+/** Language of AI answers: English, like the rest of the UI. */
+export const AI_LANGUAGE: 'ro' | 'en' = 'en';
 const AI_TIMEOUT_MS = 20_000;
 
+/** What a briefing step is about: picks its icon and colour in the UI. */
+export type StepKind = 'go' | 'split' | 'regroup' | 'break' | 'discover' | 'heads_up';
+export const STEP_KINDS: StepKind[] = ['go', 'split', 'regroup', 'break', 'discover', 'heads_up'];
+export const MAX_STEPS = 4;
+
+/** A briefing you can read in 3 seconds: a headline, a few timed steps, one line per person. */
 export type PlanExplanation = {
   headline: string;
-  summary: string;
+  steps: { time: string; kind: StepKind; text: string }[];
   per_member: { name: string; line: string }[];
-  tips: string[];
   ai: boolean;
 };
 
@@ -139,67 +144,71 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T |
 
 /** Claude's briefing of the plan, or a briefing built locally from the plan if the AI is unavailable. */
 export async function explainPlan(digest: PlanDigest): Promise<PlanExplanation> {
-  const res = await invoke<PlanExplanation>('plan-explain', { digest, language: AI_LANGUAGE });
-  return res?.ai ? res : localExplanation(digest);
+  const res = await invoke<Partial<PlanExplanation>>('plan-explain', { digest, language: AI_LANGUAGE });
+  return (res?.ai && clean(res)) || localExplanation(digest);
 }
 
-const T = {
-  ro: {
-    headline: (pct: number) => (pct >= 80 ? 'Toată seara împreună' : 'Planul vostru e gata'),
-    split: (at: string, groups: string) => `La ${at} vă despărțiți: ${groups}.`,
-    regroup: (t: string, where: string) => `Ne regrupăm la ${t} la ${where}.`,
-    together: 'Stați împreună toată seara.',
-    next: (artist: string, time: string, stage: string) => `Urmează ${artist} (${time}, ${stage}).`,
-    leave: (t: string) => ` Pleacă la ${t}.`,
-    nothing: 'Nimic planificat de acum încolo.',
-    stop: (name: string, q: number, t: string) => `În pauza de la ${t}: ${name}, coadă estimată ~${q} min.`,
-  },
-  en: {
-    headline: (pct: number) => (pct >= 80 ? 'Together all night' : 'Your squad plan is ready'),
-    split: (at: string, groups: string) => `At ${at} you split: ${groups}.`,
-    regroup: (t: string, where: string) => `Regroup at ${t} at ${where}.`,
-    together: 'You stay together all night.',
-    next: (artist: string, time: string, stage: string) => `Next: ${artist} (${time}, ${stage}).`,
-    leave: (t: string) => ` Leave at ${t}.`,
-    nothing: 'Nothing planned from now on.',
-    stop: (name: string, q: number, t: string) => `Break at ${t}: ${name}, ~${q} min predicted queue.`,
-  },
-}[AI_LANGUAGE];
+/** Keeps only well-formed steps, in time order, at most MAX_STEPS. Null for an old or broken reply. */
+function clean(res: Partial<PlanExplanation>): PlanExplanation | null {
+  if (!res.headline || !Array.isArray(res.steps) || !Array.isArray(res.per_member)) return null;
+  const steps = res.steps
+    .filter((s) => s && typeof s.text === 'string' && typeof s.time === 'string' && STEP_KINDS.includes(s.kind))
+    .sort((a, b) => clockMin(a.time) - clockMin(b.time))
+    .slice(0, MAX_STEPS);
+  return { headline: res.headline, steps, per_member: res.per_member, ai: true };
+}
 
-/** Deterministic briefing from the digest: used when Claude is slow, offline or refuses. */
+/** "HH:MM" → minutes, with times after midnight sorted after the evening (the festival starts at 18:00). */
+function clockMin(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h)) return Infinity;
+  return (h < 12 ? h + 24 : h) * 60 + (m || 0);
+}
+
+type DigestSet = { time: string; artist?: string; stage?: string; why?: string; leave_at?: string };
+type DigestBreak = { time: string; break: true; stops?: { name?: string; predicted_queue_min: number }[] };
+
+/** Deterministic briefing from the digest: used when Claude is slow, offline or refuses. Same shape as the AI one. */
 export function localExplanation(d: PlanDigest): PlanExplanation {
-  const split = d.group_events.find((e) => 'split_into' in e) as
-    | { at: string; split_into: { place?: string; who: string[] }[]; regroup_at?: string; regroup_time: string }
-    | undefined;
-  const summary = split
-    ? [
-        T.split(split.at, split.split_into.map((g) => `${g.who.join(' + ')} → ${g.place}`).join(', ')),
-        split.regroup_at ? T.regroup(split.regroup_time, split.regroup_at) : '',
-      ].join(' ')
-    : T.together;
-  const tips: string[] = [];
-  for (const m of d.members) {
-    const brk = m.timeline.find((x) => 'break' in x && x.stops?.length) as
-      | { time: string; stops: { name?: string; predicted_queue_min: number }[] }
-      | undefined;
-    if (brk) {
-      tips.push(T.stop(brk.stops[0].name ?? '', brk.stops[0].predicted_queue_min, brk.time.slice(0, 5)));
-      break;
+  const steps: PlanExplanation['steps'] = [];
+  if (d.change) steps.push({ time: d.now, kind: 'heads_up', text: `Running late: ${d.change}` });
+
+  for (const e of d.group_events) {
+    if ('split_into' in e && e.split_into) {
+      steps.push({ time: e.at, kind: 'split', text: e.split_into.map((g) => `${g.who.join(' + ')} → ${g.place}`).join(' · ') });
+      if (e.regroup_at) steps.push({ time: e.regroup_time, kind: 'regroup', text: `Regroup at ${e.regroup_at}` });
+    } else if ('end_of_night_meetup' in e && e.end_of_night_meetup) {
+      steps.push({ time: e.at, kind: 'regroup', text: `End of night: meet at ${e.end_of_night_meetup}` });
     }
   }
+
+  const timelines = d.members.map((m) => m.timeline as (DigestSet | DigestBreak)[]);
+  const brk = timelines
+    .flat()
+    .filter((x): x is DigestBreak => 'break' in x && !!x.stops?.length)
+    .sort((a, b) => clockMin(a.time.slice(0, 5)) - clockMin(b.time.slice(0, 5)))[0];
+  if (brk?.stops) {
+    const stop = brk.stops[0];
+    steps.push({ time: brk.time.slice(0, 5), kind: 'break', text: `${stop.name} · ~${stop.predicted_queue_min} min queue` });
+  }
+  const disc = d.members
+    .map((m) => ({ name: m.name, set: (m.timeline as DigestSet[]).find((x) => x.why?.startsWith('discovery')) }))
+    .find((x) => x.set);
+  if (disc?.set) steps.push({ time: disc.set.time.slice(0, 5), kind: 'discover', text: `${disc.name}: try ${disc.set.artist}` });
+
+  const split = steps.some((s) => s.kind === 'split');
   return {
-    headline: T.headline(d.together_pct),
-    summary: summary.trim(),
+    headline: d.change ? 'Plan updated' : split ? 'Split up, then regroup' : d.together_pct >= 80 ? 'Together all night' : 'Your night is set',
+    steps: steps.sort((a, b) => clockMin(a.time) - clockMin(b.time)).slice(0, MAX_STEPS),
     per_member: d.members.map((m) => {
-      const next = m.timeline.find((x) => 'artist' in x) as
-        | { time: string; artist?: string; stage?: string; leave_at?: string }
-        | undefined;
+      const next = (m.timeline as DigestSet[]).find((x) => 'artist' in x);
       return {
         name: m.name,
-        line: next ? T.next(next.artist ?? '', next.time, next.stage ?? '') + (next.leave_at ? T.leave(next.leave_at) : '') : T.nothing,
+        line: next
+          ? `${next.leave_at ? `Leave at ${next.leave_at} for` : 'Next:'} ${next.artist}, ${next.time.slice(0, 5)} at ${next.stage}`
+          : 'Nothing planned from now on',
       };
     }),
-    tips,
     ai: false,
   };
 }

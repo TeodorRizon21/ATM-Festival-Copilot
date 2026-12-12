@@ -12,6 +12,7 @@ import { useNow, usePlan } from '@/lib/hooks';
 import { fmt } from '@/lib/time';
 import { orderStage } from '@/lib/ordering';
 import { C, F, R, S } from '@/lib/theme';
+import type { Order } from '@/lib/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -36,6 +37,9 @@ export default function HomeScreen() {
           <Title size={50} accent={C.accent}>{`Hey ${me?.name ?? ''}`}</Title>
         </View>
 
+        {/* A ready order is the most urgent thing on the screen; a pending one waits below the plan. */}
+        {order && orderReady && <OrderCard order={order} ready />}
+
         {!squad ? (
           <Card onPress={() => router.push('/squad')} glow={C.squad} style={{ gap: S.sm }}>
             <Label color={C.squad}>Start here</Label>
@@ -54,6 +58,7 @@ export default function HomeScreen() {
                 <Body dim>Mark sets as MUST or NICE in the line-up and your plan builds itself.</Body>
               </Card>
             )}
+            <AiBriefing />
             <Pressable onPress={() => router.push('/squad')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
               <View style={{ flexDirection: 'row' }}>
                 {members.slice(0, 6).map((u, i) => (
@@ -67,21 +72,10 @@ export default function HomeScreen() {
               </Body>
               <Ionicons name="chevron-forward" size={16} color={C.faint} />
             </Pressable>
-            <AiBriefing />
           </>
         )}
 
-        {order && (
-          <Card onPress={() => router.push('/order')} glow={orderReady ? C.accent : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
-            <Ionicons name="fast-food" size={26} color={orderReady ? C.accent : C.gold} />
-            <View style={{ flex: 1 }}>
-              <Label color={orderReady ? C.accent : C.gold}>{orderReady ? `Ready · code ${order.pickup_code ?? ''}` : `Pickup at ${fmt(order.pickup_min ?? 0)}`}</Label>
-              <Body>
-                {pois.find((p) => p.id === order.poi_id)?.name} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
-              </Body>
-            </View>
-          </Card>
-        )}
+        {order && !orderReady && <OrderCard order={order} ready={false} />}
 
         <Label>Quick actions</Label>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md }}>
@@ -92,6 +86,21 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function OrderCard({ order, ready }: { order: Order; ready: boolean }) {
+  const { pois } = useFestival();
+  return (
+    <Card onPress={() => router.push('/order')} glow={ready ? C.accent : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+      <Ionicons name="fast-food" size={26} color={ready ? C.accent : C.gold} />
+      <View style={{ flex: 1 }}>
+        <Label color={ready ? C.accent : C.gold}>{ready ? `Ready · code ${order.pickup_code ?? ''}` : `Pickup at ${fmt(order.pickup_min ?? 0)}`}</Label>
+        <Body>
+          {pois.find((p) => p.id === order.poi_id)?.name} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+        </Body>
+      </View>
+    </Card>
   );
 }
 
