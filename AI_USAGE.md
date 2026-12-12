@@ -55,6 +55,7 @@ AI-generated media shown in the app is labelled **"Generated with AI"**.
 | Ordering + wallet: credits wallet with demo top-up, food pickup slots with capacity and clock-driven statuses, prepaid bar drinks, vendor mode (`supabase/migrations/20261213040000_ordering_wallet.sql`, `app/src/store/wallet.ts`, `app/src/lib/ordering.ts`, `app/src/app/order.tsx`, `wallet.tsx`, `vendor.tsx`, `components/WalletBits.tsx`) | Design agreed with the team, code written by Claude Code |
 | Map UI pass: pills only on the 3D map (no ground circles), even text filter row with Brands, brand booth tags, "Show on map" from Rewards, full-screen map (`components/FestivalMapArt.tsx`, `app/(tabs)/map.tsx`, `app/rewards.tsx`, `components/brands/DropCard.tsx`, `VoucherCard.tsx`) | Code written by Claude Code |
 | UI pass: bottom bar on every screen, Home rebuilt (on stage now, folded AI briefing, squad strip, order and rewards), map bubbles where you tap, Rewards in Earn / Spend / Squad (`app/src/app/(tabs)/*`, `components/MapPopup.tsx`, `components/AiBriefing.tsx`, map components) | Code written by Claude Code |
+| Liquid glass: floating glass tab bar, glass map bubbles and controls, glass order pay bar (`components/Glass.tsx`, `app/src/app/(tabs)/*`, `components/MapPopup.tsx`) | Code written by Claude Code |
 
 ## Datasets
 

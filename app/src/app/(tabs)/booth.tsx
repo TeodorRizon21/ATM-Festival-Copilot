@@ -11,10 +11,12 @@ import { KIND_LABEL, QUIET_BOOST, footfall, isOpen, isQuiet, quietLimit } from '
 import { useNow } from '@/lib/hooks';
 import { errorText, useBrands, type VoucherCheck } from '@/store/brands';
 import { C, F, R, S } from '@/lib/theme';
+import { useTabSpace } from '@/components/Glass';
 
 const CODE_SECONDS = 30;
 
 export default function BoothScreen() {
+  const tabSpace = useTabSpace();
   const { status, activations, brands, events, load, walkIns } = useBrands();
   const now = useNow();
   const [actId, setActId] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function BoothScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }} keyboardShouldPersistTaps="handled">
         <Header back label="Brand staff" title="Booth screen" accent={C.gold} />
         {status === 'missing' && <Body dim>Brand drops need the database update (migration brand_drops) first.</Body>}
 

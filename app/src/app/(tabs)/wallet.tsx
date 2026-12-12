@@ -13,10 +13,12 @@ import { useBalance, useWallet } from '@/store/wallet';
 import { TokenCard, fmtCredits } from '@/components/WalletBits';
 import { C, S } from '@/lib/theme';
 import type { WalletEntry } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 const AMOUNTS = [50, 100, 200];
 
 export default function WalletScreen() {
+  const tabSpace = useTabSpace();
   const balance = useBalance();
   const { ledger, tokens, topUp } = useWallet();
   const [amount, setAmount] = useState(100);
@@ -33,7 +35,7 @@ export default function WalletScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 60 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
         <Shard color={C.nice} size={110} style={{ top: -20, right: -20 }} />
         <Header back label="Cashless" title="Wallet" accent={C.nice} />
 

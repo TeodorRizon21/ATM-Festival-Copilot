@@ -19,6 +19,7 @@ import { errorText, useBrands } from '@/store/brands';
 import { pointsBalance, useFestival } from '@/store/festival';
 import { C, F, R, S } from '@/lib/theme';
 import type { Quest, Reward, Voucher } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 const EARN = [
   { pts: '50–80', text: 'Check in at a brand booth with its screen code' },
@@ -30,6 +31,7 @@ const EARN = [
 ];
 
 export default function RewardsScreen() {
+  const tabSpace = useTabSpace();
   const { points, meId, rewards, addPoints } = useFestival();
   const brandsState = useBrands();
   const { status, drops } = useDrops();
@@ -76,7 +78,7 @@ export default function RewardsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
         <Shard color={C.gold} size={110} style={{ top: -20, right: -20 }} />
         <Header back label="Buddy points" title="Rewards" accent={C.gold} />
 

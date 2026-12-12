@@ -22,10 +22,12 @@ import { level } from '@/lib/crowd';
 import { fmt } from '@/lib/time';
 import { C, F, R, S } from '@/lib/theme';
 import type { Activation, Poi } from '@/lib/types';
+import { Glass, useTabSpace } from '@/components/Glass';
 
 const TYPE_LABEL: Record<Poi['type'], string> = { bar: 'Bar', toilet: 'Toilets', food: 'Food', meet: 'Meeting point' };
 
 export default function LiveScreen() {
+  const tabSpace = useTabSpace();
   const { pois, status, locations, meId, users, zones } = useFestival();
   const now = useNow();
   const [sel, setSel] = useState<MapSel | null>(null);
@@ -67,7 +69,7 @@ export default function LiveScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
         <Shard color={C.ai} size={90} style={{ top: -20, right: -20 }} />
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
@@ -271,41 +273,46 @@ function ZoomMap({ focus, full, onFull, me, sel, onSel, popup, booths }: ZoomPro
         {/* zoom buttons step aside while a bubble is open, so they never sit on top of it */}
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8, display: bubble ? 'none' : 'flex' }}>
           {[{ icon: 'add' as const, d: 1 }, { icon: 'remove' as const, d: -1 }].map(({ icon, d }) => (
-            <Pressable
-              key={icon}
-              onPress={() => setZoom((z) => Math.max(0, Math.min(ZOOMS.length - 1, z + d)))}
-              style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.borderHi, alignItems: 'center', justifyContent: 'center' })}>
-              <Ionicons name={icon} size={20} color={C.text} />
-            </Pressable>
+            <Glass key={icon} radius={20} interactive clear>
+              <Pressable
+                onPress={() => setZoom((z) => Math.max(0, Math.min(ZOOMS.length - 1, z + d)))}
+                style={({ pressed }) => ({ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                <Ionicons name={icon} size={20} color={C.text} />
+              </Pressable>
+            </Glass>
           ))}
         </View>
         <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 8 }}>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setIs3d((x) => !x);
-            }}
-            style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.ai })}>
-            <Ionicons name={is3d ? 'map-outline' : 'cube-outline'} size={14} color={C.ai} />
-            <Text style={{ fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', color: C.ai }}>{is3d ? '2D' : '3D'}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel={full ? 'Exit full screen' : 'Full screen'}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onFull();
-            }}
-            style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.borderHi })}>
-            <Ionicons name={full ? 'contract-outline' : 'expand-outline'} size={17} color={C.text} />
-          </Pressable>
+          <Glass radius={18} interactive clear tint={C.ai}>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setIs3d((x) => !x);
+              }}
+              style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}>
+              <Ionicons name={is3d ? 'map-outline' : 'cube-outline'} size={14} color={C.ai} />
+              <Text style={{ fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', color: C.ai }}>{is3d ? '2D' : '3D'}</Text>
+            </Pressable>
+          </Glass>
+          <Glass radius={18} interactive clear>
+            <Pressable
+              accessibilityLabel={full ? 'Exit full screen' : 'Full screen'}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onFull();
+              }}
+              style={({ pressed }) => ({ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <Ionicons name={full ? 'contract-outline' : 'expand-outline'} size={17} color={C.text} />
+            </Pressable>
+          </Glass>
         </View>
-        <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
+        <Glass radius={12} clear style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
-        </View>
+        </Glass>
         {is3d && (
-          <View style={{ position: 'absolute', left: 10, bottom: 38, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
+          <Glass radius={12} clear tint={C.ai} style={{ position: 'absolute', left: 10, bottom: 40, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Label color={C.ai} style={{ fontSize: 9 }}>Generated with AI</Label>
-          </View>
+          </Glass>
         )}
       </View>
       {!full && (

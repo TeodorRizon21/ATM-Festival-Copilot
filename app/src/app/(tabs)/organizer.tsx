@@ -15,10 +15,12 @@ import { delayStage, endSetNow, resetDemo, sensorFull, setRunning, tick } from '
 import { fmt, setEnd, setStart } from '@/lib/time';
 import { C, R, S } from '@/lib/theme';
 import type { OrderStatus } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null, cancelled: null };
 
 export default function OrganizerScreen() {
+  const tabSpace = useTabSpace();
   const { width: winW } = useWindowDimensions();
   const { clock, pois, status, orders, points, sets, stages, users } = useFestival();
   const [driving, setDriving] = useState(false); // only the phone that pressed play drives the clock
@@ -55,7 +57,7 @@ export default function OrganizerScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <LiveDot color={clock.running ? C.accent : C.dim} />
           <Label style={{ color: clock.running ? C.accent : C.dim }}>Organizer · {clock.running ? 'live' : 'paused'}</Label>

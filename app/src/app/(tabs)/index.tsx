@@ -17,10 +17,12 @@ import { fmt, setEnd, setStart } from '@/lib/time';
 import { orderStage } from '@/lib/ordering';
 import { C, F, R, S } from '@/lib/theme';
 import type { Order } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function HomeScreen() {
+  const tabSpace = useTabSpace();
   const me = useMe();
   const now = useNow();
   const { points, orders, pois } = useFestival();
@@ -29,7 +31,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 32 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
         <Shard color={C.accent} size={110} style={{ top: -10, right: -10 }} />
         <View style={{ gap: 4 }}>
           <LiveBadge text={`Live · ${fmt(now)}`} />

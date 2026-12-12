@@ -15,10 +15,12 @@ import { ago, nearest, openProfile } from '@/components/People';
 import { C, F, R, S } from '@/lib/theme';
 import { fmt } from '@/lib/time';
 import type { Message, Poi, Stage, User } from '@/lib/types';
+import { useKeyboardOpen, useTabSpace } from '@/components/Glass';
 
 const QUICK = ['On my way 🏃', 'At the bar 🍺', 'Front left of the stage', 'Going to the toilet', 'Phone at 10% 🔋', 'Lost, where are you? 🆘'];
 
 export default function SquadTab() {
+  const tabSpace = useTabSpace();
   const me = useMe();
   const { squads, users, messages, outbox, reads, online, deadZone, setDeadZone, markRead } = useFestival();
   const squad = squads.find((s) => s.id === me?.squad_id);
@@ -35,7 +37,7 @@ export default function SquadTab() {
   if (!me || !squad) {
     return (
       <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
-        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }} keyboardShouldPersistTaps="handled">
           <TopBar label="No squad yet" title="Your squad" />
           <Text style={{ color: C.dim, fontFamily: F.body, fontSize: 15, lineHeight: 21 }}>
             Create a squad or join one with a code. Then this is where you message everyone, even with bad signal.
@@ -270,6 +272,9 @@ function Composer() {
   const { sendMessage, pois, clock } = useFestival();
   const [text, setText] = useState('');
   const [meet, setMeet] = useState(false);
+  // sits right above the floating tab bar; drops down when the keyboard hides the bar
+  const tabSpace = useTabSpace();
+  const keyboard = useKeyboardOpen();
 
   const send = (draft: Parameters<typeof sendMessage>[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -280,7 +285,7 @@ function Composer() {
   const base = Math.ceil(clock.now_min / 5) * 5;
 
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface, paddingTop: S.sm, paddingBottom: S.sm, gap: S.sm }}>
+    <View style={{ borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface, paddingTop: S.sm, paddingBottom: keyboard ? S.sm : tabSpace - 12, gap: S.sm }}>
       {meet ? (
         <MeetPicker
           spots={spots}

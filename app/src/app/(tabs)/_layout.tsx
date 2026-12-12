@@ -3,10 +3,10 @@ import { Animated, Easing, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFestival, friendLists, unreadCount } from '@/store/festival';
 import { C, F } from '@/lib/theme';
 import { LiveLocation } from '@/components/LiveLocation';
+import { Glass, TAB_H, useTabBottom } from '@/components/Glass';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[] = [
@@ -20,7 +20,7 @@ const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[]
 const HIDDEN = ['order', 'wallet', 'rewards', 'booth', 'sponsors', 'vendor', 'organizer', 'profile', 'squad-manage', 'user/[id]'];
 
 export default function TabsLayout() {
-  const insets = useSafeAreaInsets();
+  const bottom = useTabBottom();
   const requests = useFestival((s) => friendLists(s.friendships, s.users, s.meId).incoming.length);
   const unread = useFestival((s) => unreadCount(s.messages, s.reads, s.meId, s.users.find((u) => u.id === s.meId)?.squad_id));
   const badge = requests + unread;
@@ -33,7 +33,26 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarHideOnKeyboard: true, // keep the chat composer right above the keyboard
         sceneStyle: { backgroundColor: C.bg },
-        tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.border, height: 62 + insets.bottom, paddingTop: 6 },
+        // a floating liquid-glass pill: content scrolls under it
+        tabBarStyle: {
+          position: 'absolute',
+          left: 14,
+          right: 14,
+          bottom,
+          height: TAB_H,
+          paddingTop: 8,
+          paddingBottom: 8,
+          borderRadius: TAB_H / 2,
+          borderTopWidth: 0,
+          backgroundColor: 'transparent',
+          elevation: 0,
+          shadowColor: '#000',
+          shadowOpacity: 0.5,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 8 },
+        },
+        tabBarBackground: () => <Glass radius={TAB_H / 2} interactive style={{ flex: 1 }} />,
+        tabBarItemStyle: { paddingTop: 0 },
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.faint,
         tabBarLabelStyle: { fontFamily: F.black, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' },

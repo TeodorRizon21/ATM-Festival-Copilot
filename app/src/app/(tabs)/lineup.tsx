@@ -12,6 +12,7 @@ import { level } from '@/lib/crowd';
 import { eventsFor, type Plan, type PlanItem } from '@/lib/planner';
 import { PlanChangeBanner } from '@/components/PlanChangeBanner';
 import type { Priority } from '@/lib/types';
+import { useTabSpace } from '@/components/Glass';
 
 export default function LineupScreen() {
   const [tab, setTab] = useState<'plan' | 'lineup'>('lineup');
@@ -33,6 +34,7 @@ export default function LineupScreen() {
 // ---------------- squad plan ----------------
 
 function SquadPlan() {
+  const tabSpace = useTabSpace();
   const plan = usePlan();
   const now = useNow();
   const { meId, sets } = useFestival();
@@ -45,7 +47,7 @@ function SquadPlan() {
   if (!plan || !meId) return <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />;
   const mine = plan.items[meId] ?? [];
   return (
-    <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: 80 }}>
+    <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
       <PlanChangeBanner />
       {delayNote && <Pill text={`⚠ Delays: ${delayNote}`} color={C.mid} small />}
       <Body dim style={{ fontSize: 13 }}>Built from your squad's picks. Changes live when anyone picks a set or a stage runs late.</Body>
@@ -155,6 +157,7 @@ function TimelineItem({ item, now, plan, last }: { item: PlanItem; now: number; 
 // ---------------- line-up picker ----------------
 
 function Lineup() {
+  const tabSpace = useTabSpace();
   const { stages, sets, picks, meId, setPick, users } = useFestival();
   const [stageId, setStageId] = useState(stages[0]?.id);
   const now = useNow();
@@ -170,7 +173,7 @@ function Lineup() {
           <Pill key={st.id} text={st.name} color={st.color} filled={st.id === stageId} onPress={() => setStageId(st.id)} />
         ))}
       </ScrollView>
-      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.sm, paddingBottom: 80 }}>
+      <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.sm, paddingBottom: tabSpace }}>
         <Body dim style={{ fontSize: 13 }}>Tap a set: MUST → NICE → off. The squad plan updates for everyone, live.</Body>
         {list.map((s) => {
           const mine = picks.find((p) => p.user_id === meId && p.set_id === s.id)?.priority;
