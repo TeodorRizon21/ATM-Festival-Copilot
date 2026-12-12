@@ -8,7 +8,7 @@ import { fmt, fmtRange } from '@/lib/time';
 import { C, F, S } from '@/lib/theme';
 import type { User } from '@/lib/types';
 
-export function DropCard({ drop, squad, onCheckIn }: { drop: Drop; squad: User[]; onCheckIn: (d: Drop) => void }) {
+export function DropCard({ drop, squad, onCheckIn, onMap }: { drop: Drop; squad: User[]; onCheckIn: (d: Drop) => void; onMap?: () => void }) {
   const { activation: a, brand } = drop;
   const live = drop.open && !drop.claimed && !drop.soldOut;
   return (
@@ -32,6 +32,7 @@ export function DropCard({ drop, squad, onCheckIn }: { drop: Drop; squad: User[]
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {drop.open && (drop.quiet ? <Pill small text="Quiet now" color={C.low} /> : <Pill small text={`Busy · ${drop.load} here`} color={C.mid} />)}
         <Pill small text={`${Math.max(1, Math.round(drop.walk))} min walk`} color={C.faint} />
+        {onMap && <Pill small text="Show on map" color={brand.color} onPress={onMap} />}
         {drop.fit && live && <Pill small text={`Fits your break ${fmtRange(drop.fit.start, drop.fit.end)}`} color={C.squad} />}
       </View>
 
