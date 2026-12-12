@@ -54,8 +54,8 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 ## Git and branches
 
 - Feature branches, merged into `main` when they work; teammates pull `main`. Before merging, `git fetch` and check whether `main` moved (teammates push to it).
-- `ui`: UI work (logo, tab transitions). Merged into `main`.
-- `squad-comms`: squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (`app/src/app/chat.tsx`, `components/LiveLocation.tsx`, `store/location.ts`). Its migrations are **already applied** on Supabase, but the branch is **not merged into `main` yet**. Until it is, don't run `db push` from `main` (it fails because those migration files are missing there). When merging, `app/src/app/(tabs)/_layout.tsx` conflicts with the tab animation from `ui`: keep both (tab animation + unread badge + `<LiveLocation />`).
+- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (`app/src/app/chat.tsx`, `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter. All migration files on `main` match the database, so `db push` from `main` works again.
+- **Current focus: test squad chat and live GPS on real phones before adding new features.** Prefer fixing what testing finds over building new things.
 
 ## Ideas not built yet
 
