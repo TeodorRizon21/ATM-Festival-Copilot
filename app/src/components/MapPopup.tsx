@@ -7,7 +7,6 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import { Avatar, Body, Button, Display, Label, Pill } from '@/components/ui';
-import { Glass } from '@/components/Glass';
 import { BrandBadge } from '@/components/brands/DropCard';
 import { QueueSourceBadge } from '@/components/QueueSourceBadge';
 import { ago, nearest, openProfile } from '@/components/People';
@@ -49,13 +48,13 @@ export function MapPopup({ sel, ...rest }: Props) {
         opacity: v,
         transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1] }) }],
       }}>
-      {/* liquid glass, tinted with what was tapped, so the map glows through */}
-      <Glass radius={R.md} tint={color} style={{ padding: S.md, gap: S.sm, borderWidth: 1, borderColor: color + '99' }}>
+      {/* a solid card, so it reads clearly over the busy map */}
+      <View style={{ backgroundColor: '#0B0D0BF7', borderRadius: R.md, borderWidth: 1, borderColor: color, padding: S.md, gap: S.sm }}>
         {sel.kind === 'poi' && <PoiBody poi={sel.poi} {...rest} />}
         {sel.kind === 'zone' && <ZoneBody zone={sel.zone} {...rest} />}
         {sel.kind === 'stage' && <StageBody stage={sel.stage} {...rest} />}
         {sel.kind === 'person' && <PersonBody user={sel.user} {...rest} />}
-      </Glass>
+      </View>
     </Animated.View>
   );
 }
@@ -69,7 +68,7 @@ function Top({ label, title, color = C.dim, onClose, left }: { label: string; ti
         <Label color={color} style={{ fontSize: 9 }}>{label}</Label>
         <Display size={22} style={{ lineHeight: 28 }}>{title}</Display>
       </View>
-      <Pressable accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF1A', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}>
+      <Pressable accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}>
         <Ionicons name="close" size={16} color={C.dim} />
       </Pressable>
     </View>

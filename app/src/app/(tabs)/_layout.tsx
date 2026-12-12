@@ -96,20 +96,22 @@ function slideFade({ current }: Progress) {
   };
 }
 
-/** Active icon pops up with a spring and gets a neon glow pill behind it. */
+/** Active icon pops up with a spring and gets a neon glow pill behind it and its label. */
 function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
   const v = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     Animated.spring(v, { toValue: focused ? 1 : 0, friction: 5, tension: 180, useNativeDriver: true }).start();
   }, [focused, v]);
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', width: 52, height: 30 }}>
+    <View style={{ alignItems: 'center', justifyContent: 'center', width: 52, height: 30, overflow: 'visible' }}>
+      {/* the highlight wraps the icon and its label */}
       <Animated.View
         style={{
           position: 'absolute',
-          width: 52,
-          height: 30,
-          borderRadius: 15,
+          top: -5,
+          width: 64,
+          height: 50,
+          borderRadius: 18,
           backgroundColor: '#39FF881F',
           opacity: v,
           transform: [{ scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],

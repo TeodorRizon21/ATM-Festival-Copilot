@@ -17,7 +17,7 @@ import { fmt, setEnd, setStart } from '@/lib/time';
 import { orderStage } from '@/lib/ordering';
 import { C, F, R, S } from '@/lib/theme';
 import type { Order } from '@/lib/types';
-import { useTabSpace } from '@/components/Glass';
+import { Glass, useTabSpace } from '@/components/Glass';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -165,10 +165,10 @@ function SquadStrip() {
           {friends.map((u) => {
             const loc = locations[u.id];
             return (
+              <Glass key={u.id} radius={R.pill} interactive tint={u.avatar_color}>
               <Pressable
-                key={u.id}
                 onPress={() => openMap(loc ? u.id : undefined)}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 14 })}>
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1, paddingVertical: 6, paddingLeft: 6, paddingRight: 14 })}>
                 <Avatar name={u.name} color={u.avatar_color} size={30} ring={C.card} />
                 <View>
                   <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 13 }}>{u.name}</Text>
@@ -176,6 +176,7 @@ function SquadStrip() {
                 </View>
                 {loc && <Ionicons name="location" size={14} color={C.squad} />}
               </Pressable>
+              </Glass>
             );
           })}
           <View style={{ width: S.lg - S.sm }} />

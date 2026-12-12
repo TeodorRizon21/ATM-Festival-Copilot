@@ -224,17 +224,18 @@ function ZoomMap({ focus, full, onFull, me, sel, onSel, popup, booths }: ZoomPro
         {FILTERS.map((f) => {
           const on = filter === f.key;
           return (
-            <Pressable
-              key={f.key}
-              onPress={() => {
-                Haptics.selectionAsync();
-                setFilter(f.key);
-              }}
-              style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? C.accent : C.border, backgroundColor: on ? C.accent : C.card }}>
-              <Text numberOfLines={1} style={{ fontFamily: F.black, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: on ? C.accentInk : C.text }}>
-                {f.label}
-              </Text>
-            </Pressable>
+            <Glass key={f.key} radius={18} interactive tint={on ? C.accent : undefined} style={{ flex: 1, borderColor: on ? C.accent : 'rgba(255,255,255,0.16)' }}>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setFilter(f.key);
+                }}
+                style={{ height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                <Text numberOfLines={1} style={{ fontFamily: F.black, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: on ? C.accent : C.text }}>
+                  {f.label}
+                </Text>
+              </Pressable>
+            </Glass>
           );
         })}
       </View>

@@ -15,7 +15,7 @@ import { ago, nearest, openProfile } from '@/components/People';
 import { C, F, R, S } from '@/lib/theme';
 import { fmt } from '@/lib/time';
 import type { Message, Poi, Stage, User } from '@/lib/types';
-import { useKeyboardOpen, useTabSpace } from '@/components/Glass';
+import { Glass, useKeyboardOpen, useTabSpace } from '@/components/Glass';
 
 const QUICK = ['On my way 🏃', 'At the bar 🍺', 'Front left of the stage', 'Going to the toilet', 'Phone at 10% 🔋', 'Lost, where are you? 🆘'];
 
@@ -152,7 +152,8 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
       {members.map((u) => {
         const loc = locations[u.id];
         return (
-          <Pressable key={u.id} onPress={() => (loc ? router.push({ pathname: '/map', params: { person: u.id } }) : openProfile(u.id))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.border, borderRadius: R.pill, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
+          <Glass key={u.id} radius={R.pill} interactive tint={u.avatar_color}>
+          <Pressable onPress={() => (loc ? router.push({ pathname: '/map', params: { person: u.id } }) : openProfile(u.id))} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 })}>
             <Avatar name={u.name} color={u.avatar_color} size={26} ring={C.card} />
             <View>
               <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 12 }}>{u.name}</Text>
@@ -161,6 +162,7 @@ function LastSeen({ members, now }: { members: User[]; now: number }) {
               </Text>
             </View>
           </Pressable>
+          </Glass>
         );
       })}
     </ScrollView>
@@ -188,13 +190,13 @@ function Bubble({ m, mine, author, showAuthor, waiting, seen, showSeen }: { m: M
 
   if (m.kind === 'alert') {
     return (
-      <View style={{ backgroundColor: '#E24CF81F', borderColor: C.ai, borderWidth: 1, borderRadius: R.md, padding: S.md, gap: 4, marginVertical: 4 }}>
+      <Glass radius={R.md} tint={C.ai} style={{ borderColor: C.ai + 'AA', padding: S.md, gap: 4, marginVertical: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Ionicons name="megaphone" size={14} color={C.ai} />
           <Label color={C.ai}>Festival alert · {time}</Label>
         </View>
         <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 15, lineHeight: 21 }}>{m.body}</Text>
-      </View>
+      </Glass>
     );
   }
 
