@@ -12,7 +12,11 @@ import { useFestival } from '@/store/festival';
 import { useLocation } from '@/store/location';
 import { useGpsStatus } from '@/components/LiveLocation';
 import { QueueSourceBadge } from '@/components/QueueSourceBadge';
-import { useNow } from '@/lib/hooks';
+import { useNow, useSquad } from '@/lib/hooks';
+import { DropCard } from '@/components/brands/DropCard';
+import { CheckInSheet } from '@/components/brands/CheckInSheet';
+import { useDrops } from '@/components/brands/useDrops';
+import type { Drop } from '@/lib/brands';
 import { bestStop } from '@/lib/planner';
 import { computeStatus, level, walkMin } from '@/lib/crowd';
 import { supabase } from '@/lib/supabase';
@@ -159,14 +163,18 @@ function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
   );
 }
 
-/** Food court: its stalls with live queues. Brand area: what's there, plus a one-time check-in for points. */
+/** Food court: its stalls with live queues. Brand area: its brand drop (verified check-in with the booth code,
+ *  x2 while quiet, squad bonus); the simple +50 check-in only if brand drops can't load. */
 function ZoneCard({ zone, from, onPoi }: { zone: Zone; from: { x: number; y: number }; onPoi: (p: Poi) => void }) {
   const { pois, status, points, meId, addPoints } = useFestival();
+  const { drops } = useDrops();
   const reason = `Visited ${zone.name}`;
   const checkedIn = points.some((p) => p.user_id === meId && p.reason === reason);
   const stalls = pois.filter((p) => p.zone_id === zone.id);
+  const drop = drops.find((d) => d.activation.zone_id === zone.id);
 
   if (zone.kind === 'brand') {
+    if (drop) return <BrandZoneDrop drop={drop} />;
     return (
       <Card glow={zone.color} style={{ gap: S.sm }}>
         <Label color={zone.color}>Brand area · {zone.sponsor} (fictional sponsor)</Label>
@@ -207,6 +215,18 @@ function ZoneCard({ zone, from, onPoi }: { zone: Zone; from: { x: number; y: num
         );
       })}
     </Card>
+  );
+}
+
+/** A brand area's drop card, with the booth-code sheet. */
+function BrandZoneDrop({ drop }: { drop: Drop }) {
+  const squad = useSquad();
+  const [checkIn, setCheckIn] = useState<Drop | null>(null);
+  return (
+    <>
+      <DropCard drop={drop} squad={squad} onCheckIn={setCheckIn} />
+      <CheckInSheet drop={checkIn} onClose={() => setCheckIn(null)} />
+    </>
   );
 }
 
