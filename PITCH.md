@@ -22,7 +22,7 @@ Picture Saturday night at a festival with a hundred thousand people. Your favour
 And it’s not a small problem. Romania’s two biggest festivals alone drew close to a million people in 2025. One in three festival-goers says they want less time waiting for food and drinks. Half say the phone signal isn’t good enough, and one in four worries about losing their friends because of it.
 
 **0:40–0:55 What we bring**
-So we built Festival Buddy, a festival copilot for your whole squad. It plans the night with you, gets you out of the lines, and keeps your group together even when the network drops. And it’s white-label, so any festival can put it inside its own app. Let me show you.
+So we built Festival Buddy, a festival copilot for your whole squad. It plans the night with you, gets you out of the lines, and keeps your group together even when the network drops. And it’s built to live inside each festival’s own app, under the festival’s brand. Let me show you.
 
 **0:55–1:10 Demo 1: Know the night** (clip: Home → Line-up → My plan)
 This is Home. Who’s on stage now, my food that’s ready, and where my friends are. In the line-up, the squad’s plan builds itself from everyone’s picks. The main stage runs forty minutes late, so the plan moved with it.
@@ -45,8 +45,8 @@ Brand booths give points, checked with a code that changes every few seconds, so
 **2:15–2:22 For festival-goers**
 For festival-goers that means less time in lines, never losing your squad, and a plan that builds itself.
 
-**2:22–2:45 How it makes money**
-And it pays for itself in three ways. Festivals license it and run it inside their own app. Order ahead brings more sales, and we take a small fee on each order: the industry reports fifteen to thirty percent more spend per head once payment goes cashless. And sponsors pay per verified visit to their booth, which we send at quiet hours, so brands get real visitors and the crowd spreads out.
+**2:22–2:45 How the festival earns more**
+Festival Buddy goes inside the festival’s own app, so the money stays with the festival. Food and drinks sell more, because prepaid drinks and pickup slots serve more people in the same hours; the industry reports fifteen to thirty percent more spend per head once payment goes cashless. Sponsors get a new product to buy: booth visits they pay for only when they’re real. The control room catches problems before they cost money. And squads leave with an aftermovie that carries the festival’s name, which brings them back next year. The festival licenses the module per edition.
 
 **2:45–3:00 Close**
 Festival Buddy: less time in lines, more time with your squad, and more revenue for the festival. Thank you.
