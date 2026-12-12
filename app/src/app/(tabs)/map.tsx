@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap, LANDMARK_KEY, MAP_H, MAP_W } from '@/components/FestivalMap';
-import { FestivalMap3D, MAP3D_H, MAP3D_W, project } from '@/components/FestivalMap3D';
+import { ART_H, ART_W, FestivalMapArt, artPt } from '@/components/FestivalMapArt';
 import { Body, Button, Card, Display, Header, Label, LiveDot, Pill, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { useLocation } from '@/store/location';
@@ -231,20 +231,21 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
   const { width } = useWindowDimensions();
   const [is3d, setIs3d] = useState(true);
   const frameW = width - S.lg * 2;
-  const frameH = Math.min(520, frameW * (is3d ? 1.05 : 1.25));
+  const frameH = Math.min(520, frameW * (is3d ? 0.95 : 1.25));
   const [zoom, setZoom] = useState(1);
   const [filter, setFilter] = useState('all');
   const h = useRef<any>(null);
   const v = useRef<any>(null);
-  const [baseW, baseH] = is3d ? [MAP3D_W, MAP3D_H] : [MAP_W, MAP_H];
-  const mapW = frameW * ZOOMS[zoom];
+  const [baseW, baseH] = is3d ? [ART_W, ART_H] : [MAP_W, MAP_H];
+  // 3D: the wide picture fills the frame's height and you drag sideways; 2D: fills the width
+  const mapW = (is3d ? (frameH * ART_W) / ART_H : frameW) * ZOOMS[zoom];
   const mapH = (mapW * baseH) / baseW;
   const types = FILTERS.find((f) => f.key === filter)?.types;
 
   // keep "me" (or the selected spot) in view when zooming or switching view
   useEffect(() => {
     const target = selected ?? zone ?? me;
-    const p = is3d ? project(target.x, target.y) : target;
+    const p = is3d ? artPt(target.x, target.y) : target;
     const x = (p.x / baseW) * mapW - frameW / 2;
     const y = (p.y / baseH) * mapH - frameH / 2;
     h.current?.scrollTo({ x: Math.max(0, x), animated: true });
@@ -272,7 +273,7 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
         <ScrollView ref={h} horizontal nestedScrollEnabled bounces={false} showsHorizontalScrollIndicator={false}>
           <ScrollView ref={v} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={{ width: mapW }}>
             {is3d ? (
-              <FestivalMap3D width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
+              <FestivalMapArt width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
             ) : (
               <FestivalMap width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
             )}
@@ -289,8 +290,13 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
           ))}
         </View>
         <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
-          <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Tap + to zoom · drag to move' : `${ZOOMS[zoom]}× · drag to move`}</Label>
+          <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
         </View>
+        {is3d && (
+          <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
+            <Label color={C.ai} style={{ fontSize: 9 }}>Generated with AI</Label>
+          </View>
+        )}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, rowGap: 6, justifyContent: 'center' }}>
         {(['low', 'mid', 'high'] as const).map((l) => (
@@ -299,23 +305,25 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
             <Label>{l === 'low' ? '< 5 min' : l === 'mid' ? '5–12 min' : '12+ min'}</Label>
           </View>
         ))}
-        {[
-          { text: 'Food court', color: C.pink },
-          { text: 'Brand area', color: C.gold },
-        ].map((k) => (
-          <View key={k.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 16, height: 12, borderRadius: 4, borderWidth: 2, borderColor: k.color, backgroundColor: `${k.color}33` }} />
-            <Label>{k.text}</Label>
-          </View>
-        ))}
-        {LANDMARK_KEY.map((k) => (
-          <View key={k.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: k.color, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 9, fontWeight: '900', color: k.label === '+' ? '#fff' : C.bg }}>{k.label}</Text>
+        {!is3d &&
+          [
+            { text: 'Food court', color: C.pink },
+            { text: 'Brand area', color: C.gold },
+          ].map((k) => (
+            <View key={k.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 16, height: 12, borderRadius: 4, borderWidth: 2, borderColor: k.color, backgroundColor: `${k.color}33` }} />
+              <Label>{k.text}</Label>
             </View>
-            <Label>{k.text}</Label>
-          </View>
-        ))}
+          ))}
+        {!is3d &&
+          LANDMARK_KEY.map((k) => (
+            <View key={k.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: k.color, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 9, fontWeight: '900', color: k.label === '+' ? '#fff' : C.bg }}>{k.label}</Text>
+              </View>
+              <Label>{k.text}</Label>
+            </View>
+          ))}
       </View>
     </View>
   );

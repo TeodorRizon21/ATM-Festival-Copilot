@@ -55,9 +55,12 @@ type Props = {
   types?: Poi['type'][];
   onZone?: (z: Zone) => void;
   selectedZone?: string | null;
+  /** 'guide' = only the scenery, no text or live data: the reference picture for the AI illustration. */
+  layer?: 'full' | 'guide';
 };
 
-export function FestivalMap3D({ width, onPoi, selected, types, onZone, selectedZone }: Props) {
+export function FestivalMap3D({ width, onPoi, selected, types, onZone, selectedZone, layer = 'full' }: Props) {
+  const bare = layer === 'guide';
   const { stages, pois, zones, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
@@ -68,15 +71,15 @@ export function FestivalMap3D({ width, onPoi, selected, types, onZone, selectedZ
   // everything that stands up, drawn back to front so nearer things cover farther ones
   const solids: { y: number; node: ReactNode }[] = [
     ...TREES.map((t, i) => ({ y: t.y, node: <Tree key={`t${i}`} {...t} /> })),
-    ...stages.map((s) => ({ y: s.y + 40, node: <StageBlock key={s.id} stage={s} artist={playing(s)?.artist ?? null} /> })),
+    ...stages.map((s) => ({ y: s.y + 40, node: <StageBlock key={s.id} stage={s} artist={playing(s)?.artist ?? null} bare={bare} /> })),
     ...zones.flatMap((z) => (z.kind === 'brand' ? [{ y: z.y, node: <BrandTent key={z.id} zone={z} onPress={onZone} /> }] : picnicTables(z, onZone))),
     ...shown.map((p) => ({
       y: p.y,
-      node: <Kiosk key={p.id} poi={p} color={p.type === 'meet' ? C.squad : C[level(status[p.id]?.queue_min ?? 0)]} stage={stages.find((s) => s.id === p.stage_id)} onPress={onPoi} />,
+      node: <Kiosk key={p.id} poi={p} color={bare ? C.faint : p.type === 'meet' ? C.squad : C[level(status[p.id]?.queue_min ?? 0)]} stage={stages.find((s) => s.id === p.stage_id)} onPress={onPoi} bare={bare} />,
     })),
     { y: 1180, node: <FerrisWheel key="ferris" /> },
-    { y: 285, node: <Vip key="vip" /> },
-    ...BADGES.map((b) => ({ y: b.y, node: <Sign key={`${b.label}${b.x}`} {...b} /> })),
+    { y: 285, node: <Vip key="vip" bare={bare} /> },
+    ...(bare ? [] : BADGES.map((b) => ({ y: b.y, node: <Sign key={`${b.label}${b.x}`} {...b} /> }))),
   ];
   solids.sort((a, b) => a.y - b.y);
 
@@ -101,33 +104,33 @@ export function FestivalMap3D({ width, onPoi, selected, types, onZone, selectedZ
       <G transform={`matrix(1 0 ${SKEW} ${TILT} 0 ${LIFT})`}>
         <Terrain trees={false} />
         {stages.map((s) => (
-          <Circle key={s.id} cx={s.x} cy={s.y + 60} r={playing(s) ? 210 : 150} fill={`url(#g3-${s.id})`} />
+          bare ? null : <Circle key={s.id} cx={s.x} cy={s.y + 60} r={playing(s) ? 210 : 150} fill={`url(#g3-${s.id})`} />
         ))}
         {zones.map((z) => (
           <ZoneGround key={z.id} zone={z} selected={selectedZone === z.id} onPress={onZone} />
         ))}
         {zones.filter((z) => z.kind === 'food_court').map((z) => <StringLights key={z.id} zone={z} flat />)}
-        {shown.map((p) => (
+        {!bare && shown.map((p) => (
           <Ellipse key={p.id} cx={p.x} cy={p.y + 4} rx={selected === p.id ? 60 : 34} ry={selected === p.id ? 42 : 24} fill={selected === p.id ? C.text : C.bg} opacity={selected === p.id ? 0.18 : 0.5} />
         ))}
       </G>
 
       {/* light beams over stages with a set on now */}
-      {stages.filter((s) => playing(s)).map((s) => <Beams key={s.id} stage={s} />)}
+      {!bare && stages.filter((s) => playing(s)).map((s) => <Beams key={s.id} stage={s} />)}
 
       {zones.filter((z) => z.kind === 'food_court').map((z) => <StringLights key={z.id} zone={z} />)}
 
       {solids.map((s) => s.node)}
 
       {/* labels float above everything so a tall stage never hides a queue time */}
-      {shown.map((p) => (
+      {!bare && shown.map((p) => (
         <QueueTag key={p.id} poi={p} wait={status[p.id]?.queue_min ?? 0} selected={selected === p.id} onPress={onPoi} />
       ))}
-      {zones.filter((z) => z.kind === 'brand').map((z) => <BrandBanner key={z.id} zone={z} selected={selectedZone === z.id} onPress={onZone} />)}
-      <Gate x={330} y={40} text="MAIN GATE" />
-      <Gate x={640} y={1365} text="BEACH GATE" />
+      {!bare && zones.filter((z) => z.kind === 'brand').map((z) => <BrandBanner key={z.id} zone={z} selected={selectedZone === z.id} onPress={onZone} />)}
+      <Gate x={330} y={40} text={bare ? '' : 'MAIN GATE'} />
+      <Gate x={640} y={1365} text={bare ? '' : 'BEACH GATE'} />
 
-      {squad.map((u) => {
+      {!bare && squad.map((u) => {
         const loc = locations[u.id];
         if (!loc) return null;
         const g = project(loc.x, loc.y);
@@ -148,7 +151,7 @@ export function FestivalMap3D({ width, onPoi, selected, types, onZone, selectedZ
 }
 
 /** Stage: deck, back wall with a screen showing who's on, pillars and a roof. */
-function StageBlock({ stage, artist }: { stage: Stage; artist: string | null }) {
+function StageBlock({ stage, artist, bare }: { stage: Stage; artist: string | null; bare?: boolean }) {
   const k = STAGE_SIZE[stage.id] ?? 0.85;
   const w = 230 * k, d = 80 * k;
   const { x, y, color } = stage;
@@ -163,12 +166,16 @@ function StageBlock({ stage, artist }: { stage: Stage; artist: string | null }) 
     <G>
       <Block x={x} y={back} w={w} d={18} h={roofZ} color={C.cardHi} top={color} />
       <Rect x={sc.x - w * 0.44} y={top} width={w * 0.88} height={bottom - top} rx={6} fill={C.bg} stroke={color} strokeWidth={4} />
-      <SvgText x={sc.x} y={top + (bottom - top) * 0.5} fill={color} fontSize={30 * k} fontFamily={F.display} textAnchor="middle">
-        {stage.name.toUpperCase()}
-      </SvgText>
-      <SvgText x={sc.x} y={top + (bottom - top) * 0.85} fill={C.text} fontSize={18 * k} fontFamily={F.bold} textAnchor="middle">
-        {artist ?? 'Between sets'}
-      </SvgText>
+      {!bare && (
+        <SvgText x={sc.x} y={top + (bottom - top) * 0.5} fill={color} fontSize={30 * k} fontFamily={F.display} textAnchor="middle">
+          {stage.name.toUpperCase()}
+        </SvgText>
+      )}
+      {!bare && (
+        <SvgText x={sc.x} y={top + (bottom - top) * 0.85} fill={C.text} fontSize={18 * k} fontFamily={F.bold} textAnchor="middle">
+          {artist ?? 'Between sets'}
+        </SvgText>
+      )}
       <Block x={x} y={y + 9} w={w} d={d - 18} h={26} color={C.card} top={C.cardHi} edge={color} />
       <Block x={x - w / 2 + 6} y={front - 6} w={10} d={10} h={roofZ} color={C.cardHi} />
       <Block x={x + w / 2 - 6} y={front - 6} w={10} d={10} h={roofZ} color={C.cardHi} />
@@ -195,7 +202,7 @@ function Beams({ stage }: { stage: Stage }) {
 }
 
 /** Bars, food stalls and toilets as kiosks with a queue-coloured roof; meeting points as a squad-coloured totem. */
-function Kiosk({ poi, color, stage, onPress }: { poi: Poi; color: string; stage?: Stage; onPress?: (p: Poi) => void }) {
+function Kiosk({ poi, color, stage, onPress, bare }: { poi: Poi; color: string; stage?: Stage; onPress?: (p: Poi) => void; bare?: boolean }) {
   const press = onPress ? () => onPress(poi) : undefined;
   if (poi.type === 'meet') {
     const top = project(poi.x, poi.y, 84);
@@ -212,9 +219,11 @@ function Kiosk({ poi, color, stage, onPress }: { poi: Poi; color: string; stage?
     <G onPress={press}>
       <Block x={poi.x} y={poi.y} {...size} color={C.cardHi} top={color} edge={stage?.color} />
       {poi.type === 'food' && <Block x={poi.x} y={poi.y + size.d / 2 + 4} w={size.w + 6} d={10} h={4} z0={size.h - 6} color={C.pink} />}
-      <SvgText x={face.x} y={face.y + 7} fontSize={poi.type === 'toilet' ? 14 : 18} fontWeight="900" fill={color} textAnchor="middle">
-        {ICON[poi.type]}
-      </SvgText>
+      {!bare && (
+        <SvgText x={face.x} y={face.y + 7} fontSize={poi.type === 'toilet' ? 14 : 18} fontWeight="900" fill={color} textAnchor="middle">
+          {ICON[poi.type]}
+        </SvgText>
+      )}
     </G>
   );
 }
@@ -343,7 +352,7 @@ function Gate({ x, y, text }: { x: number; y: number; text: string }) {
     <G>
       <Block x={x - 78} y={y} w={10} d={10} h={60} color={C.cardHi} />
       <Block x={x + 78} y={y} w={10} d={10} h={60} color={C.cardHi} />
-      <Rect x={b.x - 88} y={b.y - 26} width={176} height={40} rx={20} fill={C.bg} stroke={C.accent} strokeWidth={3} />
+      {text ? <Rect x={b.x - 88} y={b.y - 26} width={176} height={40} rx={20} fill={C.bg} stroke={C.accent} strokeWidth={3} /> : null}
       <SvgText x={b.x} y={b.y + 2} fontSize={20} fontFamily={F.display} fill={C.accent} textAnchor="middle">
         {text}
       </SvgText>
@@ -351,14 +360,16 @@ function Gate({ x, y, text }: { x: number; y: number; text: string }) {
   );
 }
 
-function Vip() {
+function Vip({ bare }: { bare?: boolean }) {
   const f = project(685, 320, 8);
   return (
     <G>
       <Block x={685} y={285} w={110} d={70} h={16} color={C.cardHi} top={shade(C.gold, 0.35)} />
-      <SvgText x={f.x} y={f.y + 7} fontSize={18} fontFamily={F.display} fill={C.gold} textAnchor="middle">
-        VIP
-      </SvgText>
+      {!bare && (
+        <SvgText x={f.x} y={f.y + 7} fontSize={18} fontFamily={F.display} fill={C.gold} textAnchor="middle">
+          VIP
+        </SvgText>
+      )}
     </G>
   );
 }

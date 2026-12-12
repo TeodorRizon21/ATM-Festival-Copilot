@@ -1,0 +1,174 @@
+// 3D festival map: an AI-painted picture of the site (assets/map/festival-3d.jpg) with the live layer drawn
+// on top: queue tags, now-playing chips, squad pins and tap areas. The picture was painted from
+// FestivalMap3D's layer="guide" render; ART_M maps a map point (x, y, z metres up) onto its pixels.
+import { Image, View } from 'react-native';
+import Svg, { Circle, Ellipse, G, Line, Rect, Text as SvgText } from 'react-native-svg';
+
+import { useFestival } from '@/store/festival';
+import { useNow } from '@/lib/hooks';
+import { level } from '@/lib/crowd';
+import { setEnd, setStart } from '@/lib/time';
+import { C, F } from '@/lib/theme';
+import type { Poi, Zone } from '@/lib/types';
+
+export const ART_W = 1280;
+export const ART_H = 720;
+const ART = require('../../assets/map/festival-3d.jpg');
+
+// Least-squares fit on 9 landmarks (stage roofs, totems, ferris wheel), within ~5 px on the 1280 px picture.
+// If the picture is regenerated, refit these from the new image (see AI_USAGE.md, 3D map art).
+const ART_M = { xx: 0.93667, yx: 0.09301, zx: -0.15004, cx: 107.35, xy: 0.01422, yy: 0.47982, zy: -0.55041, cy: 12.32 };
+
+/** Map point (ground x, y, z metres up) to picture pixels. */
+export const artPt = (x: number, y: number, z = 0) => ({
+  x: ART_M.xx * x + ART_M.yx * y + ART_M.zx * z + ART_M.cx,
+  y: ART_M.xy * x + ART_M.yy * y + ART_M.zy * z + ART_M.cy,
+});
+
+/** How high above the ground each kind of spot's tag floats (the kiosk roof in the picture). */
+const TAG_Z: Record<Poi['type'], number> = { bar: 62, food: 58, toilet: 52, meet: 112 };
+const STAGE_ROOF_Z: Record<string, number> = { main: 175 };
+
+type Props = {
+  width: number;
+  onPoi?: (p: Poi) => void;
+  selected?: string | null;
+  types?: Poi['type'][];
+  onZone?: (z: Zone) => void;
+  selectedZone?: string | null;
+};
+
+export function FestivalMapArt({ width, onPoi, selected, types, onZone, selectedZone }: Props) {
+  const { stages, pois, zones, status, sets, locations, users, meId } = useFestival();
+  const now = useNow();
+  const height = (width * ART_H) / ART_W;
+  const me = users.find((u) => u.id === meId);
+  const squad = me?.squad_id ? users.filter((u) => u.squad_id === me.squad_id) : me ? [me] : [];
+  const shown = (types ? pois.filter((p) => types.includes(p.type)) : pois).sort((a, b) => a.y - b.y);
+  // keep tags the same size on screen at every zoom: u = picture units per screen pixel
+  const u = ART_W / width;
+  const compact = u > 1.6; // zoomed out: dots only, pills once you zoom in
+
+  return (
+    <View style={{ width, height }}>
+      <Image source={ART} style={{ position: 'absolute', width, height }} resizeMode="stretch" />
+      <Svg width={width} height={height} viewBox={`0 0 ${ART_W} ${ART_H}`} style={{ position: 'absolute' }}>
+        {/* tap areas: food courts and brand areas (under the spot tags so a stall tap wins) */}
+        {zones.map((z) => {
+          const c = artPt(z.x, z.y);
+          const sel = selectedZone === z.id;
+          return (
+            <Ellipse
+              key={z.id}
+              cx={c.x}
+              cy={c.y}
+              rx={(z.w / 2) * ART_M.xx}
+              ry={(z.h / 2) * ART_M.yy + 6}
+              fill={sel ? z.color : '#000'}
+              fillOpacity={sel ? 0.18 : 0.001}
+              stroke={sel ? z.color : 'none'}
+              strokeWidth={3}
+              onPress={onZone ? () => onZone(z) : undefined}
+            />
+          );
+        })}
+
+        {/* now playing: a small chip under each stage that has a set on */}
+        {stages.map((s) => {
+          const set = sets.find((x) => x.stage_id === s.id && setStart(x) <= now && setEnd(x) > now);
+          if (!set) return null;
+          const p = artPt(s.x, s.y, STAGE_ROOF_Z[s.id] ?? 135);
+          const label = set.artist.toUpperCase();
+          const k = u * 0.75; // 18 px tall on screen
+          const w = (30 + label.length * 9.5) * k;
+          return (
+            <G key={s.id}>
+              <Rect x={p.x - w / 2} y={p.y - 30 * k} width={w} height={24 * k} rx={12 * k} fill="#050505E6" stroke={s.color} strokeWidth={2 * k} />
+              <Circle cx={p.x - w / 2 + 12 * k} cy={p.y - 18 * k} r={4 * k} fill={s.color} />
+              <SvgText x={p.x + 6 * k} y={p.y - 12.5 * k} fontSize={14 * k} fontFamily={F.display} fill={C.text} textAnchor="middle">
+                {label}
+              </SvgText>
+            </G>
+          );
+        })}
+
+        {/* selected spot: a ring on the ground */}
+        {shown
+          .filter((p) => p.id === selected)
+          .map((p) => {
+            const g = artPt(p.x, p.y);
+            return <Ellipse key={p.id} cx={g.x} cy={g.y} rx={34} ry={16} fill={C.text} fillOpacity={0.15} stroke={C.text} strokeWidth={3} />;
+          })}
+
+        {/* live queue tags, back to front */}
+        {shown.map((p) => (
+          <Tag key={p.id} poi={p} wait={status[p.id]?.queue_min ?? 0} selected={selected === p.id} onPress={onPoi} u={u} compact={compact && selected !== p.id} />
+        ))}
+
+        {/* squad, you included */}
+        {squad.map((u) => {
+          const loc = locations[u.id];
+          if (!loc) return null;
+          const g = artPt(loc.x, loc.y);
+          const a = artPt(loc.x, loc.y, 70);
+          const mine = u.id === meId;
+          const k = ART_W / width;
+          return (
+            <G key={u.id}>
+              <Ellipse cx={g.x} cy={g.y} rx={5 * k} ry={2.5 * k} fill="#000" opacity={0.6} />
+              <Line x1={g.x} y1={g.y} x2={a.x} y2={a.y} stroke={u.avatar_color} strokeWidth={1.5 * k} />
+              <Circle cx={a.x} cy={a.y} r={(mine ? 9 : 8) * k} fill={u.avatar_color} stroke={mine ? C.text : '#050505'} strokeWidth={1.5 * k} />
+              <SvgText x={a.x} y={a.y + 3.5 * k} fontSize={10 * k} fontWeight="900" fill={C.accentInk} textAnchor="middle">
+                {mine ? '' : u.name[0]}
+              </SvgText>
+            </G>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+const ICON: Record<Poi['type'], string> = { bar: '🍺', toilet: 'WC', food: '🍔', meet: '' };
+
+/** A compact pill floating over the kiosk: queue colour + minutes. Meeting points show their name. */
+function Tag({ poi, wait, selected, onPress, u, compact }: { poi: Poi; wait: number; selected: boolean; onPress?: (p: Poi) => void; u: number; compact: boolean }) {
+  const meet = poi.type === 'meet';
+  const color = meet ? C.squad : C[level(wait)];
+  const p = artPt(poi.x, poi.y, TAG_Z[poi.type]);
+  const text = meet ? poi.name.toUpperCase() : `${Math.round(wait)}′`;
+  const s = (selected ? 1.25 : 1) * u * 0.8; // pill ~19 px tall on screen
+  const w = (meet ? 16 + text.length * 8 : poi.type === 'toilet' ? 62 : 56) * s;
+  const h = 24 * s;
+  const press = onPress ? () => onPress(poi) : undefined;
+  if (compact) {
+    // zoomed out: one calm dot per spot (meeting points: a lilac ring), finger-sized hit area around it
+    return (
+      <G onPress={press}>
+        <Circle cx={p.x} cy={p.y} r={18 * u} fill="#000" fillOpacity={0.001} />
+        <Circle cx={p.x} cy={p.y} r={6 * u} fill={meet ? '#050505' : color} stroke={meet ? color : '#050505'} strokeWidth={2 * u} />
+      </G>
+    );
+  }
+  return (
+    <G onPress={press}>
+      {/* bigger invisible hit area than the pill, finger-sized */}
+      <Circle cx={p.x} cy={p.y} r={20 * u} fill="#000" fillOpacity={0.001} />
+      <Rect x={p.x - w / 2} y={p.y - h / 2} width={w} height={h} rx={h / 2} fill="#050505E6" stroke={color} strokeWidth={selected ? 3 : 2} />
+      {meet ? (
+        <SvgText x={p.x} y={p.y + 5 * s} fontSize={12 * s} fontFamily={F.bold} fontWeight="900" fill={color} textAnchor="middle">
+          {text}
+        </SvgText>
+      ) : (
+        <>
+          <SvgText x={p.x - w / 2 + 9 * s} y={p.y + 5 * s} fontSize={(poi.type === 'toilet' ? 10 : 13) * s} fontWeight="900" fill={color}>
+            {ICON[poi.type]}
+          </SvgText>
+          <SvgText x={p.x + w / 2 - 9 * s} y={p.y + 6 * s} fontSize={16 * s} fontFamily={F.display} fill={color} textAnchor="end">
+            {text}
+          </SvgText>
+        </>
+      )}
+    </G>
+  );
+}
