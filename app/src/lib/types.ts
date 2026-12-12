@@ -1,0 +1,79 @@
+// Shared data types, mirroring supabase/migrations/*_init.sql
+// Time: minutes after 18:00 on festival night. Map: 1000 x 1400 units (~1 unit = 1 m).
+
+export type Stage = { id: string; name: string; x: number; y: number; color: string };
+
+export type FestivalSet = {
+  id: string;
+  stage_id: string;
+  artist: string;
+  genre: string;
+  start_min: number;
+  end_min: number;
+  delay_min: number;
+  expected_crowd: number;
+};
+
+export type PoiType = 'bar' | 'toilet' | 'food' | 'meet';
+
+export type MenuItem = { id: string; name: string; price: number };
+
+export type Poi = {
+  id: string;
+  type: PoiType;
+  name: string;
+  x: number;
+  y: number;
+  capacity: number;
+  service_per_min: number;
+  menu: MenuItem[];
+};
+
+export type PoiStatus = {
+  poi_id: string;
+  occupancy: number;
+  queue_min: number;
+  predicted_15: number;
+  updated_at: string;
+};
+
+export type User = { id: string; name: string; avatar_color: string; squad_id: string | null };
+
+export type Priority = 'must' | 'nice';
+export type Pick = { user_id: string; set_id: string; priority: Priority };
+
+export type Location = { user_id: string; x: number; y: number; updated_at: string };
+
+export type OrderItem = MenuItem & { qty: number };
+export type OrderStatus = 'placed' | 'preparing' | 'ready' | 'picked_up';
+export type Order = {
+  id: string;
+  user_id: string;
+  poi_id: string;
+  items: OrderItem[];
+  total: number;
+  status: OrderStatus;
+  pickup_min: number | null;
+  created_at: string;
+};
+
+export type Reward = { id: string; sponsor: string; title: string; cost: number; emoji: string };
+
+export type PointsEntry = {
+  id: string;
+  user_id: string;
+  delta: number;
+  reason: string;
+  sponsor: string | null;
+  created_at: string;
+};
+
+export type Clock = { now_min: number; running: boolean; speed: number };
+
+export type Aftermovie = {
+  id: string;
+  squad_id: string | null;
+  storage_path: string;
+  caption: string | null;
+  created_at: string;
+};
