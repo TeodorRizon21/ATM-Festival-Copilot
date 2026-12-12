@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 
 import { Avatar, Body, Card, Display, Label, Shard } from '@/components/ui';
 import { useFestival } from '@/store/festival';
@@ -27,7 +28,7 @@ const KIND: Record<StepKind, { icon: IconName; color: string }> = {
 export function AiBriefing() {
   const plan = usePlan();
   const now = useNow();
-  const { meId, users, sets, stages, pois, status, briefing, setBriefing } = useFestival();
+  const { meId, users, sets, stages, pois, status, picks, briefing, setBriefing } = useFestival();
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -59,10 +60,30 @@ export function AiBriefing() {
     } else setFailed(true);
   };
 
-  const ai = briefing?.data;
-  if (!ai) return <Prompt loading={loading} failed={failed} disabled={!digest} onPress={generate} />;
+  const me = users.find((u) => u.id === meId);
+  // nothing to brief without a squad: Home shows "Get your squad together" right below instead
+  if (!me?.squad_id) return null;
 
-  const myName = users.find((u) => u.id === meId)?.name;
+  const ai = briefing?.data;
+  if (!ai) {
+    // no picks still ahead: point to the line-up rather than spend a Claude call on an empty plan
+    const squadIds = new Set(users.filter((u) => u.squad_id === me.squad_id).map((u) => u.id));
+    const ahead = new Set(sets.filter((s) => setEnd(s) > now).map((s) => s.id));
+    const hasPicks = picks.some((p) => squadIds.has(p.user_id) && ahead.has(p.set_id));
+    if (!hasPicks)
+      return (
+        <Prompt
+          empty
+          onPress={() => {
+            Haptics.selectionAsync();
+            router.push('/lineup');
+          }}
+        />
+      );
+    return <Prompt loading={loading} failed={failed} disabled={!digest} onPress={generate} />;
+  }
+
+  const myName = me.name;
   return (
     <Card glow={open ? C.ai : undefined} style={{ gap: S.md, backgroundColor: '#140A16', borderColor: C.ai + '66' }}>
       {/* the folded row: the headline, tap to open */}
@@ -165,7 +186,21 @@ function Step({ time, kind, text, last }: { time: string; kind: StepKind; text: 
 }
 
 /** Before the first briefing: one compact row, so it doesn't push the rest of Home down. */
-function Prompt({ loading, failed, disabled, onPress }: { loading: boolean; failed: boolean; disabled: boolean; onPress: () => void }) {
+function Prompt({
+  loading = false,
+  failed = false,
+  disabled = false,
+  empty = false,
+  onPress,
+}: {
+  loading?: boolean;
+  failed?: boolean;
+  disabled?: boolean;
+  /** the squad has no picks ahead: the row explains why and opens the line-up */
+  empty?: boolean;
+  onPress: () => void;
+}) {
+  const sub = empty ? 'Pick a few sets in the line-up first' : loading ? 'Reading your squad’s plan…' : 'Your squad’s night in 3 steps';
   return (
     <Card onPress={disabled || loading ? undefined : onPress} style={{ gap: S.sm, backgroundColor: '#140A16', borderColor: C.ai + '66' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
@@ -174,13 +209,24 @@ function Prompt({ loading, failed, disabled, onPress }: { loading: boolean; fail
         </View>
         <View style={{ flex: 1 }}>
           <Label color={C.ai} style={{ fontSize: 9 }}>AI briefing</Label>
-          <Body dim style={{ fontSize: 13 }}>{loading ? 'Reading your squad’s plan…' : 'Your squad’s night in 3 steps'}</Body>
+          <Body dim style={{ fontSize: 13 }}>{sub}</Body>
         </View>
-        <View style={{ borderRadius: R.pill, backgroundColor: C.ai, paddingHorizontal: 14, paddingVertical: 9, opacity: disabled ? 0.5 : 1 }}>
+        <View
+          style={{
+            borderRadius: R.pill,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            backgroundColor: empty ? 'transparent' : C.ai,
+            borderWidth: empty ? 1 : 0,
+            borderColor: C.ai,
+            opacity: disabled ? 0.5 : 1,
+          }}>
           {loading ? (
             <ActivityIndicator color="#1A0420" size="small" />
           ) : (
-            <Text style={{ fontFamily: F.black, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: '#1A0420' }}>Brief me</Text>
+            <Text style={{ fontFamily: F.black, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', color: empty ? C.ai : '#1A0420' }}>
+              {empty ? 'Line-up' : 'Brief me'}
+            </Text>
           )}
         </View>
       </View>

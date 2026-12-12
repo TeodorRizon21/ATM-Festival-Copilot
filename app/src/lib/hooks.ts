@@ -10,19 +10,22 @@ export function useSquad() {
   return useFestival(
     useShallow((s) => {
       const me = s.users.find((u) => u.id === s.meId);
-      return s.users.filter((u) => me && u.squad_id === me.squad_id);
+      if (!me) return [];
+      // no squad: just you (null === null would otherwise make everyone without a squad your squad)
+      return me.squad_id ? s.users.filter((u) => u.squad_id === me.squad_id) : [me];
     }),
   );
 }
 
 // One plan computation shared by every component that asks for it (Plan screen, map, assistant...).
 // Keyed on the inputs that change the plan; live queues and positions are read at compute time only:
-// queues only affect break suggestions, and positions are snapped to stage zones inside the planner.
+// queues only affect break suggestions, and position noise is absorbed by plan inertia (see planner.ts).
 let shared: { key: unknown[]; plan: Plan | null } | null = null;
 
-function sharedPlan(key: unknown[], compute: () => Plan | null): Plan | null {
+/** key[0] is the squad: the previous plan is handed to the planner only for the same squad (plan inertia). */
+function sharedPlan(key: unknown[], compute: (previous: Plan | null) => Plan | null): Plan | null {
   if (shared && shared.key.length === key.length && shared.key.every((k, i) => k === key[i])) return shared.plan;
-  const plan = compute();
+  const plan = compute(shared && shared.key[0] === key[0] ? shared.plan : null);
   shared = { key, plan };
   return plan;
 }
@@ -40,7 +43,7 @@ export function usePlan(): Plan | null {
 
   return useMemo(
     () =>
-      sharedPlan([memberKey, genresKey, picks, sets, stages, pois, slot], () => {
+      sharedPlan([memberKey, genresKey, picks, sets, stages, pois, slot], (previous) => {
         if (!memberKey || stages.length === 0) return null;
         const memberIds = memberKey.split(',');
         const inSquad = new Set(memberIds);
@@ -55,6 +58,7 @@ export function usePlan(): Plan | null {
           status: Object.values(status),
           startPositions: Object.fromEntries(memberIds.filter((id) => locations[id]).map((id) => [id, locations[id]])),
           genres: Object.fromEntries(users.filter((u) => inSquad.has(u.id)).map((u) => [u.id, u.genres])),
+          previous,
         });
       }),
     [memberKey, genresKey, picks, sets, stages, pois, slot],

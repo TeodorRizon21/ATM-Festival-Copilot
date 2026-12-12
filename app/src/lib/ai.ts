@@ -73,7 +73,10 @@ export function planDigest(plan: Plan, w: World, nowMin: number, changeNote?: st
                 genre: L.set(it.setId)?.genre,
                 stage: L.stage(it.stageId),
                 why: it.priority ?? (it.discovery ? 'discovery: matches their taste' : 'with the squad'),
-                leave_at: it.leaveAt != null ? fmt(it.leaveAt) : undefined,
+                walk_min: it.walkMin,
+                // a leave time that is already here or past means "go now": never "leave at 21:30" at 21:30
+                leave_at: it.leaveAt != null && it.leaveAt > nowMin ? fmt(it.leaveAt) : undefined,
+                go_now: (it.leaveAt != null && it.leaveAt <= nowMin) || undefined,
                 delayed_min: L.set(it.setId)?.delay_min || undefined,
               }
             : {
@@ -165,7 +168,17 @@ function clockMin(hhmm: string) {
   return (h < 12 ? h + 24 : h) * 60 + (m || 0);
 }
 
-type DigestSet = { time: string; artist?: string; stage?: string; why?: string; leave_at?: string };
+type DigestSet = { time: string; artist?: string; stage?: string; why?: string; walk_min?: number; leave_at?: string; go_now?: boolean };
+
+/** One person's next move, e.g. "Go now: NOVA LUX at The Dome, 7 min walk" or "Leave at 22:00 for …". */
+function nextMove(next: DigestSet | undefined, now: string) {
+  if (!next) return 'Nothing planned from now on';
+  const where = `${next.artist} at ${next.stage}`;
+  const start = next.time.slice(0, 5);
+  if (next.go_now) return `Go now: ${where}${next.walk_min ? `, ${next.walk_min} min walk` : ''}`;
+  if (next.leave_at) return `Leave at ${next.leave_at} for ${where}, ${start}`;
+  return clockMin(start) <= clockMin(now) ? `Now: ${where}` : `Next: ${where}, ${start}`;
+}
 type DigestBreak = { time: string; break: true; stops?: { name?: string; predicted_queue_min: number }[] };
 
 /** Deterministic briefing from the digest: used when Claude is slow, offline or refuses. Same shape as the AI one. */
@@ -200,15 +213,10 @@ export function localExplanation(d: PlanDigest): PlanExplanation {
   return {
     headline: d.change ? 'Plan updated' : split ? 'Split up, then regroup' : d.together_pct >= 80 ? 'Together all night' : 'Your night is set',
     steps: steps.sort((a, b) => clockMin(a.time) - clockMin(b.time)).slice(0, MAX_STEPS),
-    per_member: d.members.map((m) => {
-      const next = (m.timeline as DigestSet[]).find((x) => 'artist' in x);
-      return {
-        name: m.name,
-        line: next
-          ? `${next.leave_at ? `Leave at ${next.leave_at} for` : 'Next:'} ${next.artist}, ${next.time.slice(0, 5)} at ${next.stage}`
-          : 'Nothing planned from now on',
-      };
-    }),
+    per_member: d.members.map((m) => ({
+      name: m.name,
+      line: nextMove((m.timeline as DigestSet[]).find((x) => 'artist' in x), d.now),
+    })),
     ai: false,
   };
 }
