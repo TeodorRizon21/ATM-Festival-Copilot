@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
@@ -61,6 +61,19 @@ export default function LiveScreen() {
     setZone(null);
   };
   const me = (meId && locations[meId]) || { x: 500, y: 800 };
+  const [full, setFull] = useState(false);
+  const mapProps = {
+    focus,
+    me,
+    selected: sel,
+    onPoi: pickPoi,
+    zone,
+    onZone: (z: Zone) => {
+      Haptics.selectionAsync();
+      setZone(z);
+      setSel(null);
+    },
+  };
   const statusMap = useMemo(() => new Map(Object.entries(status)), [status]);
   const best = (['bar', 'toilet', 'food'] as const).map((t) => ({ type: t, poi: bestStop(me, pois, statusMap, [t]) }));
 
@@ -70,18 +83,7 @@ export default function LiveScreen() {
         <Shard color={C.ai} size={90} style={{ top: -20, right: -20 }} />
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
-        <ZoomMap
-          focus={focus}
-          me={me}
-          selected={sel}
-          onPoi={pickPoi}
-          zone={zone}
-          onZone={(z) => {
-            Haptics.selectionAsync();
-            setZone(z);
-            setSel(null);
-          }}
-        />
+        <ZoomMap {...mapProps} onFull={() => setFull(true)} />
 
         <GpsLine selected={sel} />
 
@@ -110,8 +112,40 @@ export default function LiveScreen() {
           );
         })}
       </ScrollView>
+
+      {/* full screen: the map fills the phone, the tapped spot's card slides over its bottom */}
+      <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)}>
+        <FullMap>
+          <ZoomMap {...mapProps} full onFull={() => setFull(false)} />
+          {(sel || zone) && (
+            <View style={{ position: 'absolute', left: S.sm, right: S.sm, bottom: S.sm, maxHeight: '48%' }}>
+              <ScrollView contentContainerStyle={{ gap: S.sm }}>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Pill
+                    small
+                    text="Close ✕"
+                    color={C.text}
+                    onPress={() => {
+                      setSel(null);
+                      setZone(null);
+                    }}
+                  />
+                </View>
+                {sel && <PoiCard poi={sel} from={me} />}
+                {zone && <ZoneCard zone={zone} from={me} onPoi={pickPoi} />}
+              </ScrollView>
+            </View>
+          )}
+        </FullMap>
+      </Modal>
     </SafeAreaView>
   );
+}
+
+/** The full-screen frame: black, inside the safe area. */
+function FullMap({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + S.sm, paddingBottom: insets.bottom + S.sm, paddingHorizontal: S.sm }}>{children}</View>;
 }
 
 function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
@@ -258,6 +292,9 @@ const ZOOMS = [1, 1.7, 2.6];
 type ZoomProps = {
   /** bumps when something outside asks to centre on the selected spot or area */
   focus: number;
+  /** fills the phone (inside the full-screen view) */
+  full?: boolean;
+  onFull: () => void;
   me: { x: number; y: number };
   selected: Poi | null;
   onPoi: (p: Poi) => void;
@@ -266,12 +303,14 @@ type ZoomProps = {
 };
 
 /** Pannable, zoomable map in a fixed frame, with a 2D/3D switch, filters, zoom buttons and a legend. */
-function ZoomMap({ focus, me, selected, onPoi, zone, onZone }: ZoomProps) {
-  const { width } = useWindowDimensions();
+function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: ZoomProps) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [is3d, setIs3d] = useState(true);
-  const frameW = width - S.lg * 2;
-  const frameH = Math.min(520, frameW * (is3d ? 0.95 : 1.25));
-  const [zoom, setZoom] = useState(1);
+  const frameW = width - (full ? S.sm : S.lg) * 2;
+  // full screen: everything below the filter row
+  const frameH = full ? height - insets.top - insets.bottom - S.sm * 3 - 36 : Math.min(520, frameW * (is3d ? 0.95 : 1.25));
+  const [zoom, setZoom] = useState(full ? 0 : 1); // the full-screen frame is tall: start with the whole site
   const [filter, setFilter] = useState('all');
   const h = useRef<any>(null);
   const v = useRef<any>(null);
@@ -333,15 +372,26 @@ function ZoomMap({ focus, me, selected, onPoi, zone, onZone }: ZoomProps) {
             </Pressable>
           ))}
         </View>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setIs3d((x) => !x);
-          }}
-          style={({ pressed }) => ({ position: 'absolute', right: 10, bottom: 10, height: 32, paddingHorizontal: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.ai })}>
-          <Ionicons name={is3d ? 'map-outline' : 'cube-outline'} size={14} color={C.ai} />
-          <Text style={{ fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', color: C.ai }}>{is3d ? '2D' : '3D'}</Text>
-        </Pressable>
+        <View style={{ position: 'absolute', right: 10, bottom: full && (selected || zone) ? undefined : 10, top: full && (selected || zone) ? 104 : undefined, flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setIs3d((x) => !x);
+            }}
+            style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.ai })}>
+            <Ionicons name={is3d ? 'map-outline' : 'cube-outline'} size={14} color={C.ai} />
+            <Text style={{ fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', color: C.ai }}>{is3d ? '2D' : '3D'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel={full ? 'Exit full screen' : 'Full screen'}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onFull();
+            }}
+            style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.borderHi })}>
+            <Ionicons name={full ? 'contract-outline' : 'expand-outline'} size={17} color={C.text} />
+          </Pressable>
+        </View>
         <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
           <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
         </View>
@@ -351,6 +401,7 @@ function ZoomMap({ focus, me, selected, onPoi, zone, onZone }: ZoomProps) {
           </View>
         )}
       </View>
+      {!full && (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: S.lg, rowGap: 6, justifyContent: 'center' }}>
         {(['low', 'mid', 'high'] as const).map((l) => (
           <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -378,6 +429,7 @@ function ZoomMap({ focus, me, selected, onPoi, zone, onZone }: ZoomProps) {
             </View>
           ))}
       </View>
+      )}
     </View>
   );
 }
