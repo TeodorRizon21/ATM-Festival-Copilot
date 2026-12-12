@@ -148,7 +148,7 @@ function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
             {trend} · {Math.round(walkMin(from, poi))} min walk
           </Body>
           {poi.menu.length > 0 && (
-            <Button title="Order ahead · skip the queue" onPress={() => router.push({ pathname: '/order', params: { poi: poi.id } })} />
+            <Button title={poi.type === 'bar' ? 'Prepay a drink · skip paying' : 'Order ahead · pick up, no queue'} onPress={() => router.push({ pathname: '/order', params: { poi: poi.id } })} />
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' }}>
             <Label color={C.gold}>Report queue +10 pts</Label>
