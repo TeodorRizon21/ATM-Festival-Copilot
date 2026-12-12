@@ -27,6 +27,22 @@ export type Poi = {
   capacity: number;
   service_per_min: number;
   menu: MenuItem[];
+  zone_id?: string | null; // food court it stands in (see *_zones_stage_bars.sql)
+  stage_id?: string | null; // stage it belongs to (bars on stages)
+};
+
+/** A site area: a food court with several stalls, or a (fictional) brand activation area. */
+export type Zone = {
+  id: string;
+  kind: 'food_court' | 'brand';
+  name: string;
+  sponsor: string | null;
+  blurb: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
 };
 
 export type PoiStatusSource = 'sim' | 'camera' | 'sensor' | 'report';

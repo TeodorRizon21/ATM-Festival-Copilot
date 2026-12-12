@@ -27,6 +27,7 @@ import type {
   SquadRead,
   Stage,
   User,
+  Zone,
 } from '@/lib/types';
 
 const DEMO_KEY = 'festival-buddy:demo-user'; // old demo sign-in, cleared on start
@@ -51,6 +52,7 @@ type State = {
   stages: Stage[];
   sets: FestivalSet[];
   pois: Poi[];
+  zones: Zone[];
   status: Record<string, PoiStatus>;
   users: User[];
   squads: Squad[];
@@ -128,6 +130,7 @@ export const useFestival = create<State & Actions>((set, get) => ({
   stages: [],
   sets: [],
   pois: [],
+  zones: [],
   status: {},
   users: [],
   squads: [],
@@ -148,12 +151,14 @@ export const useFestival = create<State & Actions>((set, get) => ({
 
   init: async () => {
     try {
-      const [demoId, intro, outboxRaw, session, stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock, messages, reads] =
+      const [demoId, intro, outboxRaw, session, zones, stages, sets, pois, status, users, squads, friendships, picks, locations, orders, rewards, points, aftermovies, clock, messages, reads] =
         await Promise.all([
           AsyncStorage.getItem(DEMO_KEY),
           AsyncStorage.getItem(INTRO_KEY),
           AsyncStorage.getItem(OUTBOX_KEY),
           supabase.auth.getSession(),
+          // not in firstError below: the map still works without zones on an older database
+          supabase.from('zones').select('*'),
           supabase.from('stages').select('*'),
           supabase.from('sets').select('*').order('start_min'),
           supabase.from('pois').select('*'),
@@ -189,6 +194,7 @@ export const useFestival = create<State & Actions>((set, get) => ({
         stages: stages.data ?? [],
         sets: sets.data ?? [],
         pois: pois.data ?? [],
+        zones: zones.data ?? [],
         status: Object.fromEntries((status.data ?? []).map((s: PoiStatus) => [s.poi_id, s])),
         users: users.data ?? [],
         squads: (squads.data ?? []).filter((q: Squad) => !isDemo(q.id)),
