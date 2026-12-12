@@ -5,7 +5,8 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
-import { Body, Button, Card, Display, Header, Label, LiveBadge } from '@/components/ui';
+import { Body, Button, Card, Display, Header, Label, LiveBadge, Row, RowGroup } from '@/components/ui';
+import { router } from 'expo-router';
 import { BrandBadge } from '@/components/brands/DropCard';
 import { BUCKET_MIN, brandStats, type BrandStats } from '@/lib/brands';
 import { useNow } from '@/lib/hooks';
@@ -39,6 +40,10 @@ export default function SponsorsScreen() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.md, paddingBottom: tabSpace }}>
         <Header back label="Sponsor insights" title="Brand ROI" accent={C.gold} right={<LiveBadge />} />
+        {/* the sponsor's other screen: the tablet at the booth */}
+        <RowGroup>
+          <Row icon="tablet-landscape-outline" color={C.gold} title="Booth screen" sub="Rotating check-in code, footfall, vouchers" onPress={() => router.push('/booth')} />
+        </RowGroup>
         {status === 'missing' && <Body dim>Brand drops need the database update (migration brand_drops) first.</Body>}
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
