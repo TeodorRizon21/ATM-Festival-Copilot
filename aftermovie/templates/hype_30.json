@@ -1,0 +1,20 @@
+{
+  "_note": "Hype template from the aftermovie plan: slots in beats, `want` = soft preferences (score bonus, never a filter).",
+  "name": "hype_30",
+  "bpm_range": [110, 135],
+  "total_beats": 64,
+  "max_segments_per_clip": 2,
+  "order": "time_of_day_after_hook",
+  "slots": [
+    {"id": "hook", "beats": 4, "want": ["pyro", "energy"], "pick": "best_overall", "text": "SUMMER '26"},
+    {"id": "setting", "beats": 4, "repeat": 3, "want": ["early", "wide", "bright"]},
+    {"id": "build", "beats": 2, "repeat": 4, "want": ["faces", "energy"]},
+    {"id": "drop_hit", "beats": 2, "want": ["pyro", "energy"], "pick": "best_energy", "fx": "flash"},
+    {"id": "drop_fast", "beats": 1, "repeat": 8, "want": ["energy", "motion", "faces", "pyro"]},
+    {"id": "drop_tail", "beats": 2, "repeat": 3, "want": ["faces", "energy"]},
+    {"id": "breather", "beats": 4, "repeat": 3, "want": ["calm", "faces"], "speed": 0.5},
+    {"id": "group", "beats": 4, "want": ["faces"], "pick": "best_group", "text": "THE SQUAD"},
+    {"id": "last", "beats": 4, "want": ["wide", "late"], "fx": "fade_out"},
+    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+  ]
+}

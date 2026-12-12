@@ -1,0 +1,204 @@
+"""clips.json + template + beat map -> timeline.json. Deterministic: scores every candidate moment for every slot,
+fills the important slots first, keeps clips from repeating, and tells the story from early evening to late night.
+No LLM decides the timeline (that's what makes it reliable); Claude's tags only add to the scores.
+
+Usage:  python director.py [--template templates/hype_30.json] [--track sub_clair-no-copyright-music-620331] [--out timelines/auto.json]
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from common import HERE, OUT
+
+STEP = 0.25            # candidate start every 0.25 s
+EDGE = 0.3             # skip the first/last 0.3 s of a clip (shaky start, thumb on the button)
+MIN_GAP = 3.0          # two shots from one clip must be at least 3 s apart in the source
+WANT_WEIGHT = 0.8      # how much the slot's `want` matters next to plain quality
+PICK_WEIGHT = 1.3      # stronger for the hero slots (hook, drop hit, group)
+STORY_WEIGHT = 0.3     # bonus for clips whose time of day matches the slot's place in the video
+PRIORITY = ["hook", "drop_hit", "group", "last", "breather", "setting", "build", "drop_tail", "drop_fast"]
+
+
+def norm(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    return np.clip((x - lo) / (hi - lo + 1e-9), 0, 1)
+
+
+class Pool:
+    """All clips' signals turned into 0..1 features with one global scale, so clips are comparable."""
+
+    def __init__(self, clips: list[dict]):
+        self.clips = clips
+        cat = {k: np.concatenate([np.array(c["signals"][k], float) for c in clips]) for k in clips[0]["signals"]}
+        cat["sharp"] = np.log1p(cat["sharp"])
+        self.scale = {k: (np.percentile(v, 5), np.percentile(v, 95)) for k, v in cat.items()}
+        # Story order: rank clips by time of day (after-midnight counts as late night).
+        tods = [((c["tod"] if c["tod"] is not None else 21 * 60) + (24 * 60 if (c["tod"] or 0) < 6 * 60 else 0)) for c in clips]
+        order = np.argsort(np.argsort(tods))
+        self.rank = {c["file"]: float(order[i]) / max(len(clips) - 1, 1) for i, c in enumerate(clips)}
+        self.feat = {c["file"]: self._features(c) for c in clips}
+
+    def _features(self, c: dict) -> dict:
+        s = {k: np.array(v, float) for k, v in c["signals"].items()}
+        s["sharp"] = np.log1p(s["sharp"])
+        n = {k: norm(v, *self.scale[k]) for k, v in s.items()}
+        luma = s["luma"]
+        bright_ok = np.clip((luma - 0.03) / 0.15, 0, 1) * (1 - np.clip((luma - 0.75) / 0.2, 0, 1))
+        stable = 1 - n["shake"]
+        energy = 0.4 * n["loud"] + 0.35 * n["motion"] + 0.25 * n["warm"]
+        faces = np.maximum(np.clip(s["face_area"] / 0.05, 0, 1), np.clip(s["faces"] / 3, 0, 1))
+        f = {
+            "quality": 0.35 * n["sharp"] + 0.30 * bright_ok + 0.20 * stable + 0.15 * energy,
+            "bright_ok": bright_ok,
+            "energy": energy,
+            "motion": n["motion"],
+            # Pyro = a jump in warm bright light above this clip's usual level (flames, sparks), not warm clothes or lighting.
+            "pyro": np.clip((s["warm"] - np.median(s["warm"])) / 0.05, 0, 1),
+            "faces": faces,
+            "wide": (1 - faces) * stable,
+            "calm": stable * (1 - n["motion"]),
+            "bright": n["luma"] * bright_ok,
+        }
+        r = self.rank[c["file"]]
+        n_s = len(luma)
+        f["early"] = np.full(n_s, 1 - r)
+        f["late"] = np.full(n_s, r)
+        return f
+
+
+def window(f: dict, key: str, t: float, need: float, rate: int) -> float:
+    i0 = int(np.ceil(t * rate))
+    i1 = max(i0 + 1, int(np.floor((t + need) * rate)))
+    v = f[key][i0:i1]
+    return float(v.mean()) if len(v) else 0.0
+
+
+def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict):
+    speed = float(slot.get("speed", 1.0))
+    need_out = slot["beats"] * beat
+    weight = PICK_WEIGHT if slot.get("pick") else WANT_WEIGHT
+    for c in pool.clips:
+        name, f, rate = c["file"], pool.feat[c["file"]], c["rate"]
+        sp = speed if (speed >= 1 or c["fps"] >= 50) else 1.0
+        need = need_out * sp
+        uses = used.get(name, [])
+        if len(uses) >= 2:
+            continue
+        t = EDGE
+        while t + need <= c["duration"] - EDGE:
+            if all(t + need + MIN_GAP <= a or t >= b + MIN_GAP for a, b in uses):
+                q = 0.7 * window(f, "quality", t, need, rate) + 0.3 * float(f["bright_ok"][int(t * rate):int((t + need) * rate) + 1].min())
+                want = slot.get("want", [])
+                w = np.mean([window(f, k, t, need, rate) for k in want]) if want else 0.0
+                story = 1 - abs(pool.rank[name] - position) if slot["id"] != "hook" else 0.5
+                score = q + weight * w + STORY_WEIGHT * story
+                if uses:
+                    score -= 0.25          # prefer a new clip over a second shot from the same one
+                if speed < 1 and sp >= 1:
+                    score -= 0.3           # slow-mo slot, but this clip is too low fps for smooth slow-mo
+                yield score, name, round(t, 2), sp, {"quality": round(q, 2), "want": round(float(w), 2), "story": round(story, 2)}
+            t += STEP
+
+
+def direct(pool: Pool, template: dict, track: dict) -> dict:
+    beats = template["slots"]
+    slots = []
+    for s in beats:
+        for _ in range(s.get("repeat", 1)):
+            slots.append(dict(s))
+    total = sum(s["beats"] for s in slots)
+    beat = (track["beats"][-1] - track["beats"][0]) / (len(track["beats"]) - 1)
+    pos, b = [], 0
+    for s in slots:
+        pos.append(b / total)
+        b += s["beats"]
+
+    used: dict[str, list] = {}
+    chosen: dict[int, dict] = {}
+    order = sorted((i for i, s in enumerate(slots) if s.get("type") != "end_card"),
+                   key=lambda i: (PRIORITY.index(slots[i]["id"]) if slots[i]["id"] in PRIORITY else 99, i))
+    for i in order:
+        s = slots[i]
+        best = max(candidates(pool, s, beat, pos[i], used), default=None, key=lambda x: x[0])
+        if best is None:
+            raise SystemExit(f"Not enough footage to fill slot {s['id']}")
+        score, name, t, sp, why = best
+        need = s["beats"] * beat * sp
+        used.setdefault(name, []).append((t, t + need))
+        seg = {"slot": s["id"], "clip": name, "in": t, "beats": s["beats"]}
+        if sp != 1.0:
+            seg["speed"] = sp
+        for k in ("fx", "text"):
+            if s.get(k):
+                seg[k] = s[k]
+        seg["why"] = {"score": round(score, 2), **why}
+        chosen[i] = seg
+
+    # Inside each section, play shots in time-of-day order; then split up any clip that lands twice in a row.
+    segs = [chosen[i] for i in range(len(slots)) if i in chosen]
+    out, k = [], 0
+    while k < len(segs):
+        j = k
+        while j < len(segs) and segs[j]["slot"] == segs[k]["slot"]:
+            j += 1
+        section = segs[k:j]
+        if len(section) > 1:
+            section.sort(key=lambda g: (pool.rank[g["clip"]], g["in"]))
+        out.extend(section)
+        k = j
+    for i in range(1, len(out)):
+        if out[i]["clip"] == out[i - 1]["clip"]:
+            for j in range(i + 1, len(out)):
+                if out[j]["slot"] == out[i]["slot"] and out[j]["clip"] != out[i]["clip"] and (j + 1 >= len(out) or out[j + 1]["clip"] != out[i]["clip"]):
+                    for key in ("clip", "in", "why", "speed"):
+                        out[i][key], out[j][key] = out[j].get(key), out[i].get(key)
+                    break
+    for g in out:
+        if g.get("speed") is None:
+            g.pop("speed", None)
+
+    card = next((s for s in slots if s.get("type") == "end_card"), None)
+    return {
+        "_note": f"Written by director.py from {template['name']}; `why` = score parts (quality, want, story).",
+        "track": Path(track["file"]).stem,
+        "template": template["name"],
+        "segments": out,
+        "end_card": {k: card[k] for k in ("beats", "title", "line") if k in card} if card else None,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--template", type=Path, default=HERE / "templates" / "hype_30.json")
+    ap.add_argument("--track", help="tracks/<name>.json; default: first track inside the template's BPM range")
+    ap.add_argument("--clips", type=Path, default=OUT / "clips.json")
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args()
+
+    template = json.loads(a.template.read_text())
+    tracks = {p.stem: json.loads(p.read_text()) for p in sorted((HERE / "tracks").glob("*.json"))}
+    if a.track:
+        track = tracks[a.track]
+    else:
+        lo, hi = template["bpm_range"]
+        track = next((t for t in tracks.values() if lo <= t["bpm"] <= hi), next(iter(tracks.values())))
+    clips = json.loads(a.clips.read_text())["clips"]
+    tl = direct(Pool(clips), template, track)
+
+    dst = a.out or HERE / "timelines" / f"auto_{Path(track['file']).stem.split('-')[0]}.json"
+    dst.parent.mkdir(exist_ok=True)
+    dst.write_text(json.dumps(tl, indent=1))
+    used = {g["clip"] for g in tl["segments"]}
+    minutes = sum(c["duration"] for c in clips) / 60
+    print(f"Watched {len(clips)} clips / {minutes:.1f} min, picked {len(tl['segments'])} moments from {len(used)} clips "
+          f"on {track['file']} ({track['bpm']} BPM)")
+    for g in tl["segments"]:
+        w = g["why"]
+        print(f"  {g['slot']:9s} {g['clip'][:14]:14s} @{g['in']:5.2f}s x{g.get('speed', 1)}  "
+              f"score {w['score']:.2f} (q {w['quality']:.2f} want {w['want']:.2f} story {w['story']:.2f})")
+    print(f"-> {dst.relative_to(HERE)}")
+
+
+if __name__ == "__main__":
+    main()
