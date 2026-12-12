@@ -60,6 +60,7 @@ The app no longer shows "Generated with AI" labels (team decision, 13 Dec); ever
 | Removed the "Generated with AI" labels from the map and the AI briefing (`app/src/app/(tabs)/map.tsx`, `components/AiBriefing.tsx`) | Code written by Claude Code |
 | Map gestures: pinch to zoom with two fingers, tap empty map to close the bubble (`app/src/app/(tabs)/map.tsx`, map components, root `_layout.tsx`) | Code written by Claude Code |
 | New opening animation: stage lights, pin drop with sunrise, wordmark slide, equalizer while loading (`app/src/components/AnimatedSplash.tsx`) | Code written by Claude Code |
+| Aftermovie song choice: Dance / Funk picker on Relive, the worker cuts to the picked song, the card shows it (`app/src/app/(tabs)/relive.tsx`, `aftermovie/worker.py`, migration `20261213090000_aftermovie_track.sql`) | Code written by Claude Code |
 
 ## Datasets
 

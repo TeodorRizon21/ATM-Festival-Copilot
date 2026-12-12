@@ -147,6 +147,7 @@ export type Aftermovie = {
   squad_id: string | null;
   storage_path: string;
   caption: string | null;
+  track?: string | null; // song id from aftermovie/tracks (see SONGS in relive.tsx)
   created_at: string;
 };
 
