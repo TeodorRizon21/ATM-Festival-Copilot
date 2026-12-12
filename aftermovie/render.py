@@ -105,6 +105,10 @@ def main():
     segs = tl["segments"]
     card = tl.get("end_card")
     beats_used = [int(s["beats"]) for s in segs] + ([int(card["beats"])] if card else [])
+    # A short template can start partway into the window so the drop still lands where the template expects it.
+    off = int(tl.get("offset_beats", 0))
+    if off:
+        track = {**track, "beats": track["beats"][off:], "window_start": track["beats"][off]}
     grid = frame_grid(track, sum(beats_used))
     edges, b = [], 0
     for n in beats_used:

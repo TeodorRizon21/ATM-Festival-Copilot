@@ -1,0 +1,18 @@
+{
+  "_note": "Short Hype for small pools (live demo, a few clips): 32 beats ≈ 15 s. Starts 12 beats into the track window, so the drop (window beat 24) lands on this template's beat 12, right after the build.",
+  "name": "hype_15",
+  "bpm_range": [110, 135],
+  "total_beats": 32,
+  "offset_beats": 12,
+  "max_segments_per_clip": 3,
+  "order": "time_of_day_after_hook",
+  "slots": [
+    {"id": "hook", "beats": 4, "want": ["pyro", "energy", "faces"], "pick": "best_overall", "text": "SUMMER '26"},
+    {"id": "build", "beats": 2, "repeat": 4, "want": ["faces", "energy"]},
+    {"id": "drop_hit", "beats": 2, "want": ["pyro", "energy"], "pick": "best_energy", "fx": "flash"},
+    {"id": "drop_fast", "beats": 1, "repeat": 6, "want": ["energy", "motion", "faces", "pyro"]},
+    {"id": "drop_tail", "beats": 2, "repeat": 2, "want": ["faces", "energy"]},
+    {"id": "group", "beats": 4, "want": ["faces"], "pick": "best_group", "text": "THE SQUAD"},
+    {"id": "end_card", "beats": 4, "type": "end_card", "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+  ]
+}

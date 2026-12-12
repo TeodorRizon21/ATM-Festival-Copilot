@@ -49,7 +49,7 @@ def sheet(clip: Path, frames: int, dst_dir: Path) -> Path:
         canvas[y:y + TH, x:x + TW] = tile
     dst = dst_dir / f"{clip.stem}.jpg"
     cv2.imwrite(str(dst), canvas, [cv2.IMWRITE_JPEG_QUALITY, 82])
-    (dst_dir / f"{clip.stem}.json").write_text(json.dumps({"file": clip.name, "times": times, "duration": dur}))
+    (dst_dir / f"{clip.stem}.json").write_text(json.dumps({"file": clip.name, "times": times, "duration": dur, "fps": info["fps"]}))
     return dst
 
 

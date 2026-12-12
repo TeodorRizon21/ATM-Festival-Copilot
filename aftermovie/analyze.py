@@ -119,6 +119,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clips", type=Path, default=CLIPS_DIR)
     ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--out", type=Path, default=OUT / "clips.json")
     a = ap.parse_args()
     cache_dir = OUT / "analysis"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -131,8 +132,8 @@ def main():
             print(f"{d['file']:44s} {tod} {d['duration']:5.1f}s luma {np.mean(s['luma']):.2f} "
                   f"faces {max(s['faces'])} warm {max(s['warm']):.3f} loud {max(s['loud']):5.1f} dB")
             results.append(d)
-    (OUT / "clips.json").write_text(json.dumps({"clips": results}))
-    print(f"{len(results)} clips, {sum(d['duration'] for d in results) / 60:.1f} min -> out/clips.json")
+    a.out.write_text(json.dumps({"clips": results}))
+    print(f"{len(results)} clips, {sum(d['duration'] for d in results) / 60:.1f} min -> {a.out}")
 
 
 if __name__ == "__main__":

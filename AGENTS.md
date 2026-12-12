@@ -63,5 +63,4 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 
 - 60-second pitch and demo script (demo the "Simulate no signal" switch in the chat).
 - "You're now friends" message when adding a demo person (it still says "Request sent").
-- Back arrow on Relive (person 3's screen: coordinate first).
 - Accuracy circle around your own dot on the map.

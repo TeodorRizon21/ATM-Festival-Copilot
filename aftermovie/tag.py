@@ -57,9 +57,9 @@ def tag(sheet: Path, url: str, key: str, force: bool, model: str, out_dir: Path)
         old = json.loads(dst.read_text())
         if old.get("sheet_sha") == digest and old.get("ai"):
             return meta["file"], old, True
-    info = probe(CLIPS_DIR / meta["file"])
+    fps = meta.get("fps") or probe(CLIPS_DIR / meta["file"])["fps"]
     body = json.dumps({"sheet": base64.b64encode(img).decode(), "times": meta["times"],
-                       "duration": meta["duration"], "fps": info["fps"], "model": model}).encode()
+                       "duration": meta["duration"], "fps": fps, "model": model}).encode()
     req = urllib.request.Request(f"{url}/functions/v1/tag-clips", data=body, method="POST", headers={
         "Content-Type": "application/json", "apikey": key, "Authorization": f"Bearer {key}"})
     for attempt in range(3):
