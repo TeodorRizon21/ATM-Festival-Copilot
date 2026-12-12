@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap, LANDMARK_KEY, MAP_H, MAP_W } from '@/components/FestivalMap';
@@ -22,6 +22,12 @@ export default function LiveScreen() {
   const { pois, status, locations, meId } = useFestival();
   const now = useNow();
   const [sel, setSel] = useState<Poi | null>(null);
+  // opened from a chat meet-up pin: select that spot
+  const { poi: poiParam } = useLocalSearchParams<{ poi?: string }>();
+  useEffect(() => {
+    const p = poiParam && pois.find((x) => x.id === poiParam);
+    if (p) setSel(p);
+  }, [poiParam, pois]);
   const me = (meId && locations[meId]) || { x: 500, y: 800 };
   const statusMap = useMemo(() => new Map(Object.entries(status)), [status]);
   const best = (['bar', 'toilet', 'food'] as const).map((t) => ({ type: t, poi: bestStop(me, pois, statusMap, [t]) }));

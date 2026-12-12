@@ -6,7 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 
 import { Avatar, Body, Button, Card, Display, Field, Header, Label, Pill, Row, RowGroup, Shard } from '@/components/ui';
-import { friendLists, useFestival, useMe } from '@/store/festival';
+import { friendLists, squadThread, unreadCount, useFestival, useMe } from '@/store/festival';
+import { router } from 'expo-router';
 import { C, F, R, S } from '@/lib/theme';
 import type { User } from '@/lib/types';
 
@@ -21,10 +22,40 @@ export default function SquadScreen() {
       <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Shard color={C.squad} size={110} style={{ top: -10, right: -10 }} />
         <Header label={squad ? `${members.length} in your squad` : 'No squad yet'} title={squad ? squad.name : 'Your squad'} accent={C.squad} />
+        {squad && <ChatCard squadId={squad.id} />}
         {squad ? <SquadCard members={members} code={squad.invite_code} name={squad.name} /> : <NoSquad />}
         <Friends inSquad={new Set(members.map((m) => m.id))} hasSquad={!!squad} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function ChatCard({ squadId }: { squadId: string }) {
+  const { messages, outbox, reads, users, meId, online } = useFestival();
+  const thread = squadThread(messages, outbox, squadId);
+  const last = thread[thread.length - 1];
+  const unread = unreadCount(messages, reads, meId, squadId);
+  const waiting = outbox.filter((m) => m.squad_id === squadId).length;
+  const who = last ? (last.kind === 'alert' ? 'Festival' : last.user_id === meId ? 'You' : users.find((u) => u.id === last.user_id)?.name ?? '') : '';
+  return (
+    <Card glow={C.squad} onPress={() => router.push('/chat')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+      <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: C.squad, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="chatbubbles" size={22} color={C.accentInk} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Label color={C.squad}>{waiting ? `Squad chat · ${waiting} waiting for signal` : online ? 'Squad chat' : 'Squad chat · offline'}</Label>
+        <Text numberOfLines={1} style={{ color: unread ? C.text : C.dim, fontFamily: unread ? F.bold : F.body, fontSize: 15 }}>
+          {last ? `${who}: ${last.kind === 'meet' ? '📍 Meet-up pin' : last.body}` : 'Say where you are, drop a meet-up pin'}
+        </Text>
+      </View>
+      {unread > 0 ? (
+        <View style={{ minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: C.ai, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#1A0420', fontFamily: F.black, fontSize: 12 }}>{unread}</Text>
+        </View>
+      ) : (
+        <Ionicons name="chevron-forward" size={18} color={C.faint} />
+      )}
+    </Card>
   );
 }
 
