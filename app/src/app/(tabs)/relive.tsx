@@ -1,4 +1,4 @@
-// Relive: the squad's aftermovie. Film or add clips (they upload to the `clips` bucket and the render laptop pre-analyses
+// Relive: the squad's aftermovie (a hidden tab, so the bottom bar stays). Film or add clips (they upload to the `clips` bucket and the render laptop pre-analyses
 // them), then "Make our aftermovie" asks the worker (aftermovie/worker.py) for a beat-synced cut; Claude tags the clips
 // only on that tap. Progress and the finished video arrive live (Realtime on clips, aftermovie_jobs, aftermovies).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +9,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { router } from 'expo-router';
 
-import { Body, Button, Card, Header, Label, Pill, Row, RowGroup } from '@/components/ui';
+import { useTabSpace } from '@/components/Glass';
+import { Body, Button, Card, Header, Label, Row, RowGroup } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useFestival } from '@/store/festival';
 import { C, F, R, S } from '@/lib/theme';
@@ -56,6 +57,7 @@ export default function ReliveScreen() {
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null); // null = the newest aftermovie
   const scroll = useRef<ScrollViewInstance>(null);
+  const tabSpace = useTabSpace(); // room for the floating tab bar
 
   // Clips and the latest render request for this squad, then live updates from the worker.
   useEffect(() => {
@@ -142,7 +144,7 @@ export default function ReliveScreen() {
   if (!squadId) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
-        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg }}>
+        <ScrollView contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
           <Header back label="Squad aftermovie" title="Relive" accent={C.ai} />
           <Card>
             <Body>Join or create a squad first. Your squad's clips become one aftermovie, cut to the beat by AI.</Body>
@@ -155,7 +157,7 @@ export default function ReliveScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top']}>
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: S.xl * 2 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: S.lg, gap: S.lg, paddingBottom: tabSpace }}>
         <Header back label="Squad aftermovie" title="Relive" accent={C.ai} />
 
         {working || job?.status === 'failed' ? <JobCard job={job!} onRetry={make} /> : null}
@@ -304,9 +306,9 @@ function MovieCard({ movie, title, stats }: { movie: Aftermovie; title: string; 
   return (
     <Card glow={C.ai} style={{ gap: S.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Pill text="Generated with AI" color={C.ai} small />
+        <Label color={C.ai}>{title}</Label>
         <Text style={{ color: C.faint, fontFamily: F.medium, fontSize: 12 }}>
-          {title} · {new Date(movie.created_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
+          {new Date(movie.created_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
         </Text>
       </View>
       <View style={{ borderRadius: R.md, overflow: 'hidden', backgroundColor: C.surface, alignSelf: 'center', width: '82%', aspectRatio: 9 / 16 }}>
