@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap } from '@/components/FestivalMap';
+import { QueueSourceBadge } from '@/components/QueueSourceBadge';
 import { Body, Button, Card, Field, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { supabase } from '@/lib/supabase';
@@ -131,8 +132,11 @@ export default function OrganizerScreen() {
             const soon = status[p.id]?.predicted_15 ?? 0;
             return (
               <View key={p.id} style={{ gap: 4 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Body>{p.name}</Body>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}>
+                    <Body>{p.name}</Body>
+                    <QueueSourceBadge poiId={p.id} />
+                  </View>
                   <Body>
                     <Text style={{ color: C[level(now)], fontWeight: '900' }}>{Math.round(now)}′</Text>
                     <Text style={{ color: C.dim }}> → </Text>

@@ -7,8 +7,9 @@ import Svg, { Circle, Defs, Ellipse, G, Line, Path, Polygon, RadialGradient, Rec
 import { useFestival } from '@/store/festival';
 import { useNow, useSquad } from '@/lib/hooks';
 import { level } from '@/lib/crowd';
+import { sourceTag, useWallClock } from '@/lib/queueSource';
 import { setEnd, setStart } from '@/lib/time';
-import { C } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 import type { Poi, Zone } from '@/lib/types';
 
 export const MAP_W = 1000;
@@ -57,6 +58,7 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
   const { stages, pois, zones, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
+  const wall = useWallClock(); // drops the "LIVE CAM" tag when the camera goes quiet
   const height = (width * MAP_H) / MAP_W;
   const shown = types ? pois.filter((p) => types.includes(p.type)) : pois;
 
@@ -97,9 +99,21 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true, o
         const wait = status[p.id]?.queue_min ?? 0;
         const color = p.type === 'meet' ? C.squad : C[level(wait)];
         const isSel = selected === p.id;
+        const tag = sourceTag(status[p.id], wall);
+        const tagColor = tag?.kind === 'replay' ? C.dim : C.accent;
+        const tagW = tag ? 34 + tag.short.length * 12 : 0;
         return (
           <G key={p.id} onPress={() => onPoi?.(p)}>
             {isSel && <Circle cx={p.x} cy={p.y} r={58} fill={color} opacity={0.25} />}
+            {tag && (
+              <G>
+                <Rect x={p.x - tagW / 2} y={p.y - 84} width={tagW} height={30} rx={15} fill={C.bg} stroke={tagColor} strokeWidth={3} />
+                <Circle cx={p.x - tagW / 2 + 16} cy={p.y - 69} r={6} fill={tagColor} />
+                <SvgText x={p.x + 9} y={p.y - 62} fontSize={18} fontFamily={F.black} fill={tagColor} textAnchor="middle">
+                  {tag.short}
+                </SvgText>
+              </G>
+            )}
             <Circle cx={p.x} cy={p.y} r={isSel ? 40 : 32} fill={C.bg} stroke={color} strokeWidth={isSel ? 7 : 5} />
             <SvgText x={p.x} y={p.y + 9} fontSize={p.type === 'toilet' ? 22 : 28} fontWeight="900" fill={color} textAnchor="middle">
               {ICON[p.type]}

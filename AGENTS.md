@@ -40,7 +40,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 - **UI copy:** short, plain English, second person, sentence case ("Join or create a squad first"). Say what happens, no jargon.
 - **Data writes:** optimistic local update, then Supabase; Realtime confirms. Client-generated ids where a resend could duplicate (see chat outbox).
 - **Bad signal is a feature:** anything social should still work when the network drops (save on the phone first, retry with backoff, show ⏳ / "waiting for signal").
-- **Database changes:** always a **new** migration in `supabase/migrations/` named `YYYYMMDDHHMMSS_name.sql`, with a version **after the latest one on the remote** (check `npx supabase migration list --remote`; versions must be unique, and two teammates once picked the same number). Never edit a migration that has been pushed. Seed demo rows in the same migration. Add new tables to `supabase_realtime` if the app listens to them. Apply with `npx supabase db push --remote --yes`.
+- **Database changes:** always a **new** migration in `supabase/migrations/` named `YYYYMMDDHHMMSS_name.sql`, with a version **after the latest one on the remote** (check `npx supabase migration list --remote`; versions must be unique: numbers have collided twice, `20261212220000` and `20261213010000`). **Push it right after writing it**, so nobody else takes the number. If the remote has a migration your branch lacks, copy that file unchanged from its branch (`git checkout origin/<branch> -- supabase/migrations/<file>`) before pushing. Never edit a migration that has been pushed. Seed demo rows in the same migration. Add new tables to `supabase_realtime` if the app listens to them. Apply with `npx supabase db push --remote --yes`.
 - Keep files focused; comment the *why* at the top of each file in one or two lines, like the existing files.
 - Haptics on meaningful taps (`expo-haptics`), springy but short animations (RN `Animated`, `useNativeDriver: true`).
 
@@ -54,7 +54,7 @@ group set planner, live crowd map, order ahead, rewards, squad chat that survive
 ## Git and branches
 
 - Feature branches, merged into `main` when they work; teammates pull `main`. Before merging, `git fetch` and check whether `main` moved (teammates push to it).
-- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (chat is the Squad tab `app/src/app/(tabs)/squad.tsx`; members and friends in `squad-manage.tsx` + `components/SquadManage.tsx`; `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter. All migration files on `main` match the database, so `db push` from `main` works again.
+- `main` has everything so far: UI + logo + tab transitions, squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (chat is the Squad tab `app/src/app/(tabs)/squad.tsx`; members and friends in `squad-manage.tsx` + `components/SquadManage.tsx`; anyone's profile `user/[id].tsx`; `components/LiveLocation.tsx`, `store/location.ts`), plus teammates' planner engine and camera queue counter, with a timetable-based 15-minute forecast, synthetic camera traces + replay (`queue/`) and a "Live camera" tag. All migration files on `main` match the database up to `20261213020000`, so `db push` from `main` works.
 - **Current focus: test squad chat and live GPS on real phones before adding new features.** Prefer fixing what testing finds over building new things.
 
 ## Ideas not built yet
