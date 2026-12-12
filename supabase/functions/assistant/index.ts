@@ -2,7 +2,9 @@
 //   { now, me, squad, my_plan, sets[], pois[] (with live + predicted waits), my_orders[] }
 // One call, no agent loop: the festival data is small enough to send whole. Claude answers and may
 // propose ONE action, which the app shows as a button the user confirms.
-import { askJson, cors, json } from "../_shared/claude.ts";
+import { askJson, cors, json, readJson } from "../_shared/claude.ts";
+
+const MAX_QUESTION_CHARS = 500;
 
 type Reply = {
   reply: string;
@@ -57,7 +59,14 @@ Rules:
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const { question, language = "ro", context } = await req.json();
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const body = await readJson(req);
+  const question = typeof body?.question === "string" ? body.question.trim() : "";
+  const context = body?.context;
+  const language = body?.language === "en" ? "en" : "ro";
+  if (!question || question.length > MAX_QUESTION_CHARS || !context || typeof context !== "object") {
+    return json({ error: `body must be { question (1-${MAX_QUESTION_CHARS} chars), context, language? }` }, 400);
+  }
   const result = await askJson<Reply>({
     system: SYSTEM,
     user: `Language: ${language === "ro" ? "Romanian" : "English"}\n\nSnapshot:\n${JSON.stringify(context)}\n\nUser: ${question}`,

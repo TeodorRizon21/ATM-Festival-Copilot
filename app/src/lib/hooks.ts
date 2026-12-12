@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useFestival } from '@/store/festival';
-import { buildPlan, type Plan } from './planner';
+import { buildPlan, diffPlans, SLOT, type Plan, type PlanChange } from './planner';
 
 /** Current festival minute (driven live by the organizer's demo clock). */
 export const useNow = () => useFestival((s) => s.clock.now_min);
@@ -15,30 +15,77 @@ export function useSquad() {
   );
 }
 
-/** The squad plan, recomputed whenever picks, delays, queues or the clock change. */
+// One plan computation shared by every component that asks for it (Plan screen, map, assistant...).
+// Keyed on the inputs that change the plan; live queues and positions are read at compute time only:
+// queues only affect break suggestions, and positions are snapped to stage zones inside the planner.
+let shared: { key: unknown[]; plan: Plan | null } | null = null;
+
+function sharedPlan(key: unknown[], compute: () => Plan | null): Plan | null {
+  if (shared && shared.key.length === key.length && shared.key.every((k, i) => k === key[i])) return shared.plan;
+  const plan = compute();
+  shared = { key, plan };
+  return plan;
+}
+
+/** The squad plan, recomputed when picks, delays or the 15-minute slot change. */
 export function usePlan(): Plan | null {
   const squad = useSquad();
-  const { picks, sets, stages, pois, status, locations } = useFestival(
-    useShallow((s) => ({ picks: s.picks, sets: s.sets, stages: s.stages, pois: s.pois, status: s.status, locations: s.locations })),
+  const { picks, sets, stages, pois } = useFestival(
+    useShallow((s) => ({ picks: s.picks, sets: s.sets, stages: s.stages, pois: s.pois })),
   );
-  const now = useNow();
-  // recompute on 15-minute boundaries, not every clock tick
-  const slot = Math.floor(now / 15);
+  const slot = Math.floor(useNow() / SLOT);
+  const memberKey = squad.map((u) => u.id).join(',');
+  // profile genres feed the planner's taste (discovery sets): recompute when someone edits them
+  const genresKey = squad.map((u) => (u.genres ?? []).join('|')).join(';');
 
-  return useMemo(() => {
-    if (squad.length === 0 || stages.length === 0) return null;
-    const memberIds = squad.map((u) => u.id);
-    return buildPlan({
-      nowMin: slot * 15,
-      memberIds,
-      picks: picks.filter((p) => memberIds.includes(p.user_id)),
-      sets,
-      stages,
-      pois,
-      status: Object.values(status),
-      startPositions: Object.fromEntries(memberIds.filter((id) => locations[id]).map((id) => [id, locations[id]])),
-    });
-    // status is intentionally read once per recompute; queue colors update live elsewhere
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [squad, picks, sets, stages, pois, slot]);
+  return useMemo(
+    () =>
+      sharedPlan([memberKey, genresKey, picks, sets, stages, pois, slot], () => {
+        if (!memberKey || stages.length === 0) return null;
+        const memberIds = memberKey.split(',');
+        const inSquad = new Set(memberIds);
+        const { status, locations, users } = useFestival.getState();
+        return buildPlan({
+          nowMin: slot * SLOT,
+          memberIds,
+          picks: picks.filter((p) => inSquad.has(p.user_id)),
+          sets,
+          stages,
+          pois,
+          status: Object.values(status),
+          startPositions: Object.fromEntries(memberIds.filter((id) => locations[id]).map((id) => [id, locations[id]])),
+          genres: Object.fromEntries(users.filter((u) => inSquad.has(u.id)).map((u) => [u.id, u.genres])),
+        });
+      }),
+    [memberKey, genresKey, picks, sets, stages, pois, slot],
+  );
+}
+
+export type PlanUpdate = { changes: PlanChange[]; at: number; id: number };
+
+/**
+ * What changed in the squad plan since the last version this component saw (delay, a friend's new pick…).
+ * Returns null until something changes; clears itself after `holdMs`.
+ */
+export function usePlanChanges(holdMs = 15_000): PlanUpdate | null {
+  const plan = usePlan();
+  const prev = useRef<Plan | null>(null);
+  const [update, setUpdate] = useState<PlanUpdate | null>(null);
+
+  useEffect(() => {
+    if (!plan) return;
+    const before = prev.current;
+    prev.current = plan;
+    if (!before || before === plan) return;
+    const changes = diffPlans(before, plan);
+    if (changes.length) setUpdate((u) => ({ changes, at: Date.now(), id: (u?.id ?? 0) + 1 }));
+  }, [plan]);
+
+  useEffect(() => {
+    if (!update) return;
+    const t = setTimeout(() => setUpdate(null), holdMs);
+    return () => clearTimeout(t);
+  }, [update, holdMs]);
+
+  return update;
 }
