@@ -1,9 +1,12 @@
-// POST { sheet: base64 JPEG (4x2 contact sheet of one clip), times: number[], duration?: number, fps?: number }
+// POST { sheet: base64 JPEG (4x2 contact sheet of one clip), times: number[], duration?: number, fps?: number, model?: "haiku" | "opus" }
+// Haiku by default: at festival scale (tens of thousands of aftermovies) Opus would cost ~40x more per clip.
+// "opus" exists for quality comparisons; production: decide the model server-side only.
 // The aftermovie's "editor's eye": Claude looks at one clip's contact sheet and tags each frame, so the director
 // (aftermovie/director.py, deterministic) knows where the faces, pyro and wide shots are. Called only by the
 // aftermovie pipeline when someone runs it, never on a timer. Answers { frames, best_frame, light, summary, ai };
 // ai=false means "use the heuristic scores only".
-import { askJson, cors, json, readJson } from "../_shared/claude.ts";
+import { askJson, CHEAP_MODEL, cors, json, MODEL, readJson } from "../_shared/claude.ts";
+import type { CallMeta } from "../_shared/claude.ts";
 
 const TAGS = [
   "pyro", "fireworks", "confetti", "sparks", "lasers", "smoke", "light_show",
@@ -81,7 +84,11 @@ Deno.serve(async (req) => {
     typeof body?.fps === "number" ? `Frame rate: ${Math.round(body.fps)} fps.` : "",
   ].filter(Boolean).join(" ");
 
+  const model = body?.model === "opus" ? MODEL : CHEAP_MODEL;
+  const usage: CallMeta = {};
   const result = await askJson<Tagging>({
+    model,
+    meta: usage,
     system: SYSTEM,
     images: [{ media_type: "image/jpeg", data: sheet }],
     user: `${meta}\nTag every frame.`,
@@ -92,5 +99,7 @@ Deno.serve(async (req) => {
     cacheable: true,
   });
   // No AI answer: the director falls back to its own signals (sharpness, light, motion, faces, loudness).
-  return json(result ? { ...result, ai: true } : { frames: [], best_frame: 0, light: "night", summary: "", ai: false });
+  return json(result
+    ? { ...result, ai: true, usage }
+    : { frames: [], best_frame: 0, light: "night", summary: "", ai: false, usage });
 });

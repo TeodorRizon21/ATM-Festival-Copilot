@@ -13,6 +13,10 @@ render.py  timeline.json   -> out/<timeline>.mp4      1080x1920, 30 fps, H.264 1
 
 The director blends Claude's per-frame scores (highlight, energy, faces, pyro, wide) into its own signals near each tagged frame; untagged clips use the signals alone.
 
+Tagging cost, measured 12 Dec 2026 on one 8-frame sheet (2,197 input + ~565 output tokens): **Haiku 5.5 $0.0005 per clip** (default),
+Opus 5.5 $0.020 (40x) with near-identical tags. A 20-clip aftermovie ≈ $0.01 with Haiku; each clip is tagged once, even when a squad shares it.
+`python tag.py --model opus --out out/tags_opus` re-runs a comparison.
+
 ## Setup
 
 ```bash

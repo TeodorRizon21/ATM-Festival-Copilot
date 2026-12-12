@@ -6,3 +6,4 @@ numpy==1.26.4
 scipy==1.15.3
 opencv-python-headless==4.11.0.86
 anthropic==2.20.0
+certifi==2026.11.20
