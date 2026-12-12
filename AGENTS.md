@@ -1,0 +1,65 @@
+# Festival Buddy: instructions for AI coding agents
+
+Read this before changing anything. It's how this codebase has been built so far, and the hackathon rules we have to respect.
+For team setup and who owns which files, also read `TEAM.md`.
+
+## What this is
+
+HACKSTAGE hackathon, Live & Festivals challenge. Sat 12 Dec 2026 10:00 → Sun 13 Dec 10:00, **submit by 09:30**.
+Judging: Impact 30 · Functionality 25 · Originality 20 · Applicability 15 · Presentation 10.
+
+**Festival Buddy** is an AI festival copilot for a squad of friends, built as a white-label module any festival can drop in:
+group set planner, live crowd map, order ahead, rewards, squad chat that survives bad signal, live GPS, organizer control room, AI briefing, aftermovie.
+
+## Hard rules (never break these)
+
+1. **No real brands, logos, artist names or photos.** Beach, Please!, NIBIRU, UNTOLD etc. are mood inspiration only. All festival data (stages, line-up, people, map) is **fictional**. Only use real brand or artist data if the organizers explicitly provide it.
+2. **No secrets in code or git.** The Anthropic key lives only in Supabase secrets and is used from Edge Functions. Never commit `.env`. The app only gets `EXPO_PUBLIC_SUPABASE_URL` and the publishable key `EXPO_PUBLIC_SUPABASE_KEY`. Never put a service_role / `sb_secret` key in the app. Don't write test passwords into committed files.
+3. **Anything an AI generates for the user is labelled "Generated with AI"** in the UI.
+4. **Every AI-assisted part gets one row in `AI_USAGE.md`** (what, which files, how). Add the row in the same commit.
+5. **Claude calls cost credits:** AI features run only when the user presses a button (see `components/AiBriefing.tsx`). Never call Claude automatically on render or on a timer.
+6. **Don't touch teammates' areas** unless the user says so: `app/src/lib/planner.ts`, `crowd.ts`, `hooks.ts`, `sim.ts` (squad planner and queue approximation), `relive.tsx`, `aftermovie/**`. If you need different behaviour, use mock data or a database-side solution, and tell the user.
+7. No filming or tracking real people without consent; demo data uses the fictional demo squad.
+
+## Stack
+
+- `app/`: Expo SDK 58, Expo Router (routes in `app/src/app`), TypeScript, React Native, runs in **Expo Go**. React Compiler is on. Path alias `@/*` → `app/src/*`.
+- State: one zustand store `app/src/store/festival.ts` (loads everything once, then live via Supabase Realtime `postgres_changes`). Smaller separate stores are fine (`store/location.ts`).
+- Backend: Supabase (project ref `hllehmnrqprhoruwbagp`): Postgres, Auth (email/password, email confirmation off), Realtime, Edge Functions (`supabase/functions/*`, Claude model `claude-opus-5-5`). RLS is permissive for the demo (`demo_all_*` policies); say "production: scope to the squad" in comments.
+- Maps: `components/FestivalMap.tsx`, SVG via react-native-svg, units 1000 × 1400 ≈ metres, north up, y grows south.
+- Time: festival minutes after 18:00 (`lib/time.ts`, `fmt(min)`). Festival clock in table `festival_clock`.
+- Identity: real account (`users.id = auth uid`) or a demo person (ids `00000000-0000-0000-0000-0000000000a1`..`a4`: Ana, Mihai, Ioana, Radu; demo squad `…a001`, invite code `BUDDY1`).
+
+## How we write code here
+
+- **Design system:** use `app/src/lib/theme.ts` tokens (`C`, `F`, `R`, `S`) and components from `app/src/components/ui.tsx` (`Header`, `Title`, `Display`, `Label`, `Body`, `Card`, `Pill`, `Button`, `Field`, `Row`, `RowGroup`, `Avatar`, `Shard`, `LiveBadge`). Never hard-code new colours or fonts.
+  - Mood: pure black `#050505`, one neon green accent `#39FF88`, magenta `#E24CF8` = anything AI, lilac `#C1A5FC` = squad, gold `#FFC94D` = rewards/points.
+  - Headings: Anton, uppercase (`Title`/`Display`); body: Inter. Keep Title line heights as they are (text used to get cut off).
+  - Brand: `components/Brand.tsx` (`PinMark`, `Wordmark`, `LogoHorizontal`), assets in `app/assets/brand/`.
+- **Screens:** `SafeAreaView` + `ScrollView` with `padding: S.lg, gap: S.lg`, a `Header` at the top (`back` for stack screens). Tabs live in `app/src/app/(tabs)/`; stack screens (chat, profile, order, rewards, organizer) in `app/src/app/`.
+- **UI copy:** short, plain English, second person, sentence case ("Join or create a squad first"). Say what happens, no jargon.
+- **Data writes:** optimistic local update, then Supabase; Realtime confirms. Client-generated ids where a resend could duplicate (see chat outbox).
+- **Bad signal is a feature:** anything social should still work when the network drops (save on the phone first, retry with backoff, show ⏳ / "waiting for signal").
+- **Database changes:** always a **new** migration in `supabase/migrations/` named `YYYYMMDDHHMMSS_name.sql`, with a version **after the latest one on the remote** (check `npx supabase migration list --remote`; versions must be unique, and two teammates once picked the same number). Never edit a migration that has been pushed. Seed demo rows in the same migration. Add new tables to `supabase_realtime` if the app listens to them. Apply with `npx supabase db push --remote --yes`.
+- Keep files focused; comment the *why* at the top of each file in one or two lines, like the existing files.
+- Haptics on meaningful taps (`expo-haptics`), springy but short animations (RN `Animated`, `useNativeDriver: true`).
+
+## Before you say "done"
+
+1. `cd app && npx tsc --noEmit` must pass. If it fails inside `app/.expo/types/router.d.ts`, that file is generated and got corrupted by two dev servers: delete it and re-run.
+2. Look at the change in the app: `npx expo start` (phone via Expo Go) or `npx expo start --web` and check at phone width (375 × 812).
+3. Add the `AI_USAGE.md` row, commit with a clear message, push the branch.
+4. Tell the user what you checked and what you didn't (e.g. "not tested on a real phone").
+
+## Git and branches
+
+- Feature branches, merged into `main` when they work; teammates pull `main`. Before merging, `git fetch` and check whether `main` moved (teammates push to it).
+- `ui`: UI work (logo, tab transitions). Merged into `main`.
+- `squad-comms`: squad chat with offline outbox, meet-up pins, seen receipts, organizer alerts, live GPS (`app/src/app/chat.tsx`, `components/LiveLocation.tsx`, `store/location.ts`). Its migrations are **already applied** on Supabase, but the branch is **not merged into `main` yet**. Until it is, don't run `db push` from `main` (it fails because those migration files are missing there). When merging, `app/src/app/(tabs)/_layout.tsx` conflicts with the tab animation from `ui`: keep both (tab animation + unread badge + `<LiveLocation />`).
+
+## Ideas not built yet
+
+- 60-second pitch and demo script (demo the "Simulate no signal" switch in the chat).
+- "You're now friends" message when adding a demo person (it still says "Request sent").
+- Back arrow on Relive (person 3's screen: coordinate first).
+- Accuracy circle around your own dot on the map.

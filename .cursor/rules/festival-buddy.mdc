@@ -1,0 +1,8 @@
+---
+description: Festival Buddy project rules (hackathon constraints, stack, design system, workflow)
+alwaysApply: true
+---
+
+Follow @AGENTS.md for every change in this repository. Its hard rules always win: fictional data only, no real brands or artist names, no secrets in code, "Generated with AI" labels, a row in AI_USAGE.md for every AI-assisted part, AI calls only on a button press, and no edits to teammates' files (planner.ts, crowd.ts, hooks.ts, sim.ts, relive.tsx, aftermovie/**).
+
+Before saying a task is done: run `npx tsc --noEmit` in `app/`, check the change at phone width, update AI_USAGE.md, commit and push the branch, and say what you did not test.
