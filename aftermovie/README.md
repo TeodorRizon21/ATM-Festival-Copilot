@@ -41,3 +41,17 @@ Footage and songs never go in git. Defaults are `~/Downloads/videos` and `~/Down
 .venv/bin/python director.py                             # ~1 s -> timelines/auto_sub_clair.json
 .venv/bin/python render.py timelines/auto_sub_clair.json # ~25 s on an M1 for 30 s of video
 ```
+
+## Live aftermovie (demo)
+
+The app's Relive screen uploads clips to the `clips` bucket and asks for a render in `aftermovie_jobs`. Keep this running on
+the render laptop during the demo:
+
+```bash
+.venv/bin/python worker.py      # needs app/.env (URL + publishable key); Ctrl+C to stop
+```
+
+- New clip: download, contact sheet, signal analysis (no AI) -> "Ready" in the app, ~5 s per clip.
+- "Make our aftermovie": Claude (Haiku) tags the squad's clips, director (`--template auto`: 30 s with 12+ clips and 90+ s of
+  footage, else the 15 s `hype_15`), render, upload to `aftermovies` + row. Measured: 4 clips -> 15.6 s video in 28 s.
+- The squad name is the opening title.

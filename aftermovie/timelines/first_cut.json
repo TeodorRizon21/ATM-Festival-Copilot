@@ -35,5 +35,5 @@
     {"slot": "group",     "clip": "IMG_4894.MOV", "in": 0.4,  "beats": 4, "text": "THE SQUAD"},
     {"slot": "last",      "clip": "IMG_4946.MOV", "in": 4.6,  "beats": 4, "fx": "fade_out"}
   ],
-  "end_card": {"beats": 4, "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+  "end_card": {"beats": 4, "title": "#FESTIVALBUDDY"}
 }

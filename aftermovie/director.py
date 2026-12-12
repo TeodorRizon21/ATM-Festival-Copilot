@@ -18,6 +18,10 @@ MIN_GAP = 3.0          # two shots from one clip must be at least 3 s apart in t
 WANT_WEIGHT = 0.8      # how much the slot's `want` matters next to plain quality
 PICK_WEIGHT = 1.3      # stronger for the hero slots (hook, drop hit, group)
 STORY_WEIGHT = 0.3     # bonus for clips whose time of day matches the slot's place in the video
+class NotEnoughFootage(SystemExit):
+    pass
+
+
 PRIORITY = ["hook", "drop_hit", "group", "last", "breather", "setting", "build", "drop_tail", "drop_fast"]
 
 
@@ -114,7 +118,7 @@ def window(f: dict, key: str, t: float, need: float, rate: int) -> float:
     return float(v.mean()) if len(v) else 0.0
 
 
-def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict):
+def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict, max_uses: int = 2, min_gap: float = MIN_GAP):
     speed = float(slot.get("speed", 1.0))
     need_out = slot["beats"] * beat
     weight = PICK_WEIGHT if slot.get("pick") else WANT_WEIGHT
@@ -123,11 +127,11 @@ def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict)
         sp = speed if (speed >= 1 or c["fps"] >= 50) else 1.0
         need = need_out * sp
         uses = used.get(name, [])
-        if len(uses) >= 2:
+        if len(uses) >= max_uses:
             continue
         t = EDGE
         while t + need <= c["duration"] - EDGE:
-            if all(t + need + MIN_GAP <= a or t >= b + MIN_GAP for a, b in uses):
+            if all(t + need + min_gap <= a or t >= b + min_gap for a, b in uses):
                 q = 0.7 * window(f, "quality", t, need, rate) + 0.3 * float(f["bright_ok"][int(t * rate):int((t + need) * rate) + 1].min())
                 want = slot.get("want", [])
                 w = np.mean([window(f, k, t, need, rate) for k in want]) if want else 0.0
@@ -142,7 +146,7 @@ def candidates(pool: Pool, slot: dict, beat: float, position: float, used: dict)
             t += STEP
 
 
-def direct(pool: Pool, template: dict, track: dict) -> dict:
+def direct(pool: Pool, template: dict, track: dict, hook_text: str | None = None) -> dict:
     beats = template["slots"]
     slots = []
     for s in beats:
@@ -161,9 +165,12 @@ def direct(pool: Pool, template: dict, track: dict) -> dict:
                    key=lambda i: (PRIORITY.index(slots[i]["id"]) if slots[i]["id"] in PRIORITY else 99, i))
     for i in order:
         s = slots[i]
-        best = max(candidates(pool, s, beat, pos[i], used), default=None, key=lambda x: x[0])
+        max_uses = template.get("max_segments_per_clip", 2)
+        best = max(candidates(pool, s, beat, pos[i], used, max_uses), default=None, key=lambda x: x[0])
+        if best is None:  # small pool: allow more shots per clip, closer together, before giving up
+            best = max(candidates(pool, s, beat, pos[i], used, max_uses + 2, 0.5), default=None, key=lambda x: x[0])
         if best is None:
-            raise SystemExit(f"Not enough footage to fill slot {s['id']}")
+            raise NotEnoughFootage(f"Not enough footage to fill slot {s['id']} of {template['name']}")
         score, name, t, sp, why = best
         need = s["beats"] * beat * sp
         used.setdefault(name, []).append((t, t + need))
@@ -173,6 +180,8 @@ def direct(pool: Pool, template: dict, track: dict) -> dict:
         for k in ("fx", "text"):
             if s.get(k):
                 seg[k] = s[k]
+        if s["id"] == "hook" and hook_text:
+            seg["text"] = hook_text
         seg["why"] = {"score": round(score, 2), **why}
         chosen[i] = seg
 
@@ -204,6 +213,7 @@ def direct(pool: Pool, template: dict, track: dict) -> dict:
         "_note": f"Written by director.py from {template['name']}; `why` = score parts (quality, want, story).",
         "track": Path(track["file"]).stem,
         "template": template["name"],
+        "offset_beats": template.get("offset_beats", 0),
         "segments": out,
         "end_card": {k: card[k] for k in ("beats", "title", "line") if k in card} if card else None,
     }
@@ -211,21 +221,38 @@ def direct(pool: Pool, template: dict, track: dict) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--template", type=Path, default=HERE / "templates" / "hype_30.json")
+    ap.add_argument("--template", default=str(HERE / "templates" / "hype_30.json"),
+                    help="template file, or 'auto': 30 s when there's enough footage, else the 15 s version")
+    ap.add_argument("--hook-text", help="title on the first shot (e.g. the squad name) instead of the template's")
     ap.add_argument("--track", help="tracks/<name>.json; default: first track inside the template's BPM range")
     ap.add_argument("--clips", type=Path, default=OUT / "clips.json")
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
 
-    template = json.loads(a.template.read_text())
-    tracks = {p.stem: json.loads(p.read_text()) for p in sorted((HERE / "tracks").glob("*.json"))}
-    if a.track:
-        track = tracks[a.track]
-    else:
-        lo, hi = template["bpm_range"]
-        track = next((t for t in tracks.values() if lo <= t["bpm"] <= hi), next(iter(tracks.values())))
     clips = json.loads(a.clips.read_text())["clips"]
-    tl = direct(Pool(clips), template, track)
+    if a.template == "auto":
+        footage = sum(c["duration"] for c in clips)
+        names = ["hype_30", "hype_15"] if len(clips) >= 12 and footage >= 90 else ["hype_15"]
+    else:
+        names = [a.template]
+    tracks = {p.stem: json.loads(p.read_text()) for p in sorted((HERE / "tracks").glob("*.json"))}
+    pool = Pool(clips)
+    tl = None
+    for name in names:
+        path = Path(name) if name.endswith(".json") else HERE / "templates" / f"{name}.json"
+        template = json.loads(path.read_text())
+        if a.track:
+            track = tracks[a.track]
+        else:
+            lo, hi = template["bpm_range"]
+            track = next((t for t in tracks.values() if lo <= t["bpm"] <= hi), next(iter(tracks.values())))
+        try:
+            tl = direct(pool, template, track, a.hook_text)
+            break
+        except NotEnoughFootage as e:
+            print(f"{e}; trying a shorter template")
+    if tl is None:
+        raise SystemExit("Not enough footage for any template: add more clips")
 
     dst = a.out or HERE / "timelines" / f"auto_{Path(track['file']).stem.split('-')[0]}.json"
     dst.parent.mkdir(exist_ok=True)
@@ -234,7 +261,7 @@ def main():
     minutes = sum(c["duration"] for c in clips) / 60
     tagged = sum(1 for c in clips if (OUT / "tags" / f"{Path(c['file']).stem}.json").exists())
     print(f"Watched {len(clips)} clips / {minutes:.1f} min ({tagged} tagged by Claude), picked {len(tl['segments'])} moments "
-          f"from {len(used)} clips on {track['file']} ({track['bpm']} BPM)")
+          f"from {len(used)} clips on {track['file']} ({track['bpm']} BPM, {tl['template']})")
     for g in tl["segments"]:
         w = g["why"]
         print(f"  {g['slot']:9s} {g['clip'][:14]:14s} @{g['in']:5.2f}s x{g.get('speed', 1)}  "

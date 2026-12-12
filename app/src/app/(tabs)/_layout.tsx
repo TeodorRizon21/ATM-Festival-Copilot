@@ -17,7 +17,7 @@ const TABS: { name: string; title: string; icon: IconName; iconOff: IconName }[]
   { name: 'me', title: 'Me', icon: 'person-circle', iconOff: 'person-circle-outline' },
 ];
 // Screens you reach from a tab live in the tab group too, so the bottom bar never disappears.
-const HIDDEN = ['order', 'wallet', 'rewards', 'booth', 'sponsors', 'vendor', 'organizer', 'profile', 'squad-manage', 'user/[id]'];
+const HIDDEN = ['order', 'wallet', 'rewards', 'booth', 'sponsors', 'vendor', 'organizer', 'profile', 'squad-manage', 'user/[id]', 'relive'];
 
 export default function TabsLayout() {
   const bottom = useTabBottom();

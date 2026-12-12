@@ -12,7 +12,7 @@ Timeline format (beats, not seconds; the track's beat map turns them into frames
      "speed": 1.0, "layout": "auto",                     # auto = scale if vertical, blurfill if horizontal
      "fx": "flash" | "fade_out" | null, "text": "SUMMER '26", "accent": "'26"}   # accent: green word (default: last)
   ],
-  "end_card": {"beats": 4, "title": "#FESTIVALBUDDY", "line": "Edited by AI"}
+  "end_card": {"beats": 4, "title": "#FESTIVALBUDDY", "line": "optional small line under it"}
 }
 """
 import argparse
@@ -84,8 +84,8 @@ def segment_cmd(seg: dict, idx: int, frames: int, seg_dir: Path, enc: list[str])
 
 
 def end_card_cmd(card: dict, idx: int, frames: int, seg_dir: Path, enc: list[str]) -> list[str]:
-    """Black card: logo pops in, hashtag slides up, 'Edited by AI'. Short so it doesn't feel like an ad."""
-    inputs, graph = end_card_graph(seg_dir, card.get("title", "#FESTIVALBUDDY"), card.get("line", "Edited by AI"),
+    """Black card: logo pops in, hashtag slides up. Short so it doesn't feel like an ad."""
+    inputs, graph = end_card_graph(seg_dir, card.get("title", "#FESTIVALBUDDY"), card.get("line"),
                                    frames, W, H, ASSETS / "logo-stacked.png")
     dst = seg_dir / f"{idx:02d}.mp4"
     return [FFMPEG, "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[v]", "-an",
@@ -105,6 +105,10 @@ def main():
     segs = tl["segments"]
     card = tl.get("end_card")
     beats_used = [int(s["beats"]) for s in segs] + ([int(card["beats"])] if card else [])
+    # A short template can start partway into the window so the drop still lands where the template expects it.
+    off = int(tl.get("offset_beats", 0))
+    if off:
+        track = {**track, "beats": track["beats"][off:], "window_start": track["beats"][off]}
     grid = frame_grid(track, sum(beats_used))
     edges, b = [], 0
     for n in beats_used:

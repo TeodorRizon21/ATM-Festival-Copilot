@@ -93,24 +93,27 @@ def title_overlay(seg_dir: Path, idx: int, text: str, accent: str | None, frames
     return inputs, graph
 
 
-def end_card_graph(seg_dir: Path, title: str, line: str, frames: int, w: int, h: int, logo: Path) -> tuple[list[str], str]:
-    """Black card: logo pops in, the hashtag slides up in green, then 'Edited by AI' (AI in the app's AI magenta)."""
+def end_card_graph(seg_dir: Path, title: str, line: str | None, frames: int, w: int, h: int, logo: Path) -> tuple[list[str], str]:
+    """Black card: logo pops in, the hashtag slides up in green, then an optional small line under it."""
     dur = frames / FPS
     tp, lp = seg_dir / "end_title.png", seg_dir / "end_line.png"
     text_png([(title.upper(), ACCENT)], tp, size=96)
-    words = line.rsplit(" ", 1)
-    parts = [(words[0] + " ", DIM), (words[1], AI)] if len(words) == 2 and words[1].upper() == "AI" else [(line, DIM)]
-    text_png(parts, lp, font="Inter-Bold.ttf", size=54, tracking=0)
     loop = ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur + 0.5:.3f}"]
-    inputs = loop + ["-i", str(logo)] + loop + ["-i", str(tp)] + loop + ["-i", str(lp)]
+    inputs = loop + ["-i", str(logo)] + loop + ["-i", str(tp)]
     graph = (
         f"color=c=0x050505:s={w}x{h}:r={FPS}:d={dur:.3f}[bg];"
         f"[0:v]format=rgba,fade=t=in:st=0:d=0.2:alpha=1,"
         f"scale=w='trunc(520*(1-0.18*{ease_out(0, 0.35)})/2)*2':h=-2:eval=frame[logo];"
         f"[1:v]format=rgba,fade=t=in:st=0.2:d=0.2:alpha=1[title];"
-        f"[2:v]format=rgba,fade=t=in:st=0.4:d=0.2:alpha=1[line];"
         f"[bg][logo]overlay=x=(W-w)/2:y=H*0.36-h/2:eval=frame[c1];"
-        f"[c1][title]overlay=x=(W-w)/2:y='H*0.60+36*{ease_out(0.2, 0.3)}':eval=frame[c2];"
-        f"[c2][line]overlay=x=(W-w)/2:y='H*0.60+130+24*{ease_out(0.4, 0.3)}':eval=frame,format=yuv420p[v]"
+        f"[c1][title]overlay=x=(W-w)/2:y='H*0.60+36*{ease_out(0.2, 0.3)}':eval=frame"
     )
+    if not line:
+        return inputs, graph + ",format=yuv420p[v]"
+    words = line.rsplit(" ", 1)
+    parts = [(words[0] + " ", DIM), (words[1], AI)] if len(words) == 2 and words[1].upper() == "AI" else [(line, DIM)]
+    text_png(parts, lp, font="Inter-Bold.ttf", size=54, tracking=0)
+    inputs += loop + ["-i", str(lp)]
+    graph += (f"[c2];[2:v]format=rgba,fade=t=in:st=0.4:d=0.2:alpha=1[line];"
+              f"[c2][line]overlay=x=(W-w)/2:y='H*0.60+130+24*{ease_out(0.4, 0.3)}':eval=frame,format=yuv420p[v]")
     return inputs, graph
