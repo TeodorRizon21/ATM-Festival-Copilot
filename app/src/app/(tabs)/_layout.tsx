@@ -37,8 +37,8 @@ export default function TabsLayout() {
         tabBarStyle: {
           position: 'absolute',
           // well clear of the screen edges, so it reads as a floating pill
-          left: 28,
-          right: 28,
+          left: 44,
+          right: 44,
           bottom,
           height: TAB_H,
           paddingTop: 8,
@@ -110,7 +110,7 @@ function TabIcon({ name, color, focused }: { name: IconName; color: string; focu
         style={{
           position: 'absolute',
           top: -5,
-          width: 56,
+          width: 50,
           height: 50,
           borderRadius: 18,
           backgroundColor: '#39FF881F',

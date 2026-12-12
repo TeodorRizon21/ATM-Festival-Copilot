@@ -55,8 +55,9 @@ export default function MeScreen() {
 
         <Label>More</Label>
         <RowGroup>
-          <Row icon="pulse-outline" color={C.accent} title="Organizer mode" sub="Demo control room: clock, delays, sensors" onPress={() => router.push('/organizer')} />
-          <Row icon="storefront-outline" color={C.gold} title="Vendor mode" sub="Demo: be a stall or a bar, hand over orders" onPress={() => router.push('/vendor')} />
+          <Row icon="pulse-outline" color={C.accent} title="Organizer mode" sub="Crowd, stage delays and alerts to everyone" onPress={() => router.push('/organizer')} />
+          <Row icon="storefront-outline" color={C.gold} title="Vendor mode" sub="Be a stall or a bar, hand over orders" onPress={() => router.push('/vendor')} />
+          <Row icon="ribbon-outline" color={C.gold} title="Sponsor mode" sub="Brand results and the booth screen" onPress={() => router.push('/sponsors')} />
           <Row icon="play-circle-outline" title="Replay intro" onPress={resetIntro} />
           <Row
             icon="log-out-outline"
