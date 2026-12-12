@@ -55,3 +55,6 @@ the render laptop during the demo:
 - "Make our aftermovie": Claude (Haiku) tags the squad's clips, director (`--template auto`: 30 s with 12+ clips and 90+ s of
   footage, else the 15 s `hype_15`), render, upload to `aftermovies` + row. Measured: 4 clips -> 15.6 s video in 28 s.
 - The squad name is the opening title.
+- After a finished aftermovie the worker deletes the clips it used (storage files, thumbnails, rows, laptop copies): storage
+  grows with finished aftermovies, not with every raw clip. A failed render keeps the clips so it can be retried.
+- Each clip gets a 144x256 thumbnail (~6 KB) when it's analysed, so the squad can tell clips apart.

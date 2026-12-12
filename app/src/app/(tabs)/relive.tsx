@@ -2,12 +2,14 @@
 // them), then "Make our aftermovie" asks the worker (aftermovie/worker.py) for a beat-synced cut; Claude tags the clips
 // only on that tap. Progress and the finished video arrive live (Realtime on clips, aftermovie_jobs, aftermovies).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Share, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { router } from 'expo-router';
+import { Image } from 'expo-image';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useTabSpace } from '@/components/Glass';
 import { Body, Button, Card, Header, Label, Row, RowGroup } from '@/components/ui';
@@ -17,7 +19,7 @@ import { C, F, R, S } from '@/lib/theme';
 import type { Aftermovie } from '@/lib/types';
 
 type ClipStatus = 'uploading' | 'uploaded' | 'analyzing' | 'ready' | 'failed';
-type Clip = { id: string; user_id: string; squad_id: string; storage_path: string; status: ClipStatus; duration: number | null; created_at: string };
+type Clip = { id: string; user_id: string; squad_id: string; storage_path: string; status: ClipStatus; duration: number | null; thumb_path?: string | null; created_at: string };
 type Job = {
   id: string;
   squad_id: string;
@@ -78,6 +80,12 @@ export default function ReliveScreen() {
         const row = p.new as Clip;
         if (row?.id) setClips((prev) => mergeClips(prev, [row]));
       })
+      // Deletes carry only the id and can't be filtered by squad: removing an id we don't have is harmless.
+      // (The worker deletes a squad's clips once their aftermovie is made, and anyone can remove their own.)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'clips' }, (p) => {
+        const id = (p.old as { id?: string })?.id;
+        if (id) setClips((prev) => prev.filter((c) => c.id !== id));
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'aftermovie_jobs', filter: `squad_id=eq.${squadId}` }, (p) => {
         const row = p.new as Job;
         if (!row?.id) return;
@@ -130,6 +138,22 @@ export default function ReliveScreen() {
     }
     setBusy(false);
     if (skipped) Alert.alert('Some clips were skipped', 'Clips must be under 50 MB (about 25 seconds). Try a shorter one.');
+  }
+
+  function removeClip(c: Clip) {
+    Alert.alert(`Remove Video #${clipNo.get(c.id)}?`, 'It is deleted for the whole squad.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          setClips((prev) => prev.filter((x) => x.id !== c.id)); // optimistic
+          await supabase.storage.from('clips').remove([c.storage_path, ...(c.thumb_path ? [c.thumb_path] : [])]);
+          await supabase.from('clips').delete().eq('id', c.id);
+        },
+      },
+    ]);
   }
 
   async function make() {
@@ -212,20 +236,23 @@ export default function ReliveScreen() {
           {clips.length ? (
             <RowGroup>
               {clips.slice(0, 12).map((c) => (
-                <Row
+                <ClipRow
                   key={c.id}
-                  icon="videocam-outline"
-                  color={STATUS[c.status].color}
+                  clip={c}
                   title={`Video #${clipNo.get(c.id)}`}
                   sub={[
                     STATUS[c.status].text,
                     c.duration ? `${Math.round(c.duration)} s` : null,
                     c.user_id === meId ? null : users.find((u) => u.id === c.user_id)?.name,
                   ].filter(Boolean).join(' · ')}
-                  right={c.status === 'uploading' || c.status === 'analyzing' ? <ActivityIndicator color={STATUS[c.status].color} /> : undefined}
+                  onRemove={c.user_id === meId && !working && c.status !== 'uploading' ? () => removeClip(c) : undefined}
                 />
               ))}
             </RowGroup>
+          ) : movies.length ? (
+            <Text style={{ color: C.faint, fontFamily: F.body, fontSize: 12 }}>
+              Clips are deleted once your aftermovie is made. Add new ones for the next.
+            </Text>
           ) : null}
         </View>
 
@@ -273,6 +300,39 @@ async function uploadOne(a: ImagePicker.ImagePickerAsset, squadId: string, meId:
     setClips((p) => mergeClips(p, [{ ...local, status: 'failed' }]));
     throw e;
   }
+}
+
+/** One clip: small first-frame thumbnail (made by the worker), name, status, and an X for your own clips. */
+function ClipRow({ clip, title, sub, onRemove }: { clip: Clip; title: string; sub: string; onRemove?: () => void }) {
+  const st = STATUS[clip.status];
+  const thumb = clip.thumb_path ? publicUrl('clips', clip.thumb_path) : null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: C.card }}>
+      <View style={{ width: 36, height: 64, borderRadius: R.sm, overflow: 'hidden', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' }}>
+        {thumb ? (
+          <Image source={{ uri: thumb }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
+        ) : (
+          <Ionicons name="videocam-outline" size={17} color={st.color} />
+        )}
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: C.text, fontFamily: F.bold, fontSize: 15 }}>{title}</Text>
+        <Text style={{ color: clip.status === 'ready' ? C.dim : st.color, fontFamily: F.body, fontSize: 13 }} numberOfLines={1}>{sub}</Text>
+      </View>
+      {clip.status === 'uploading' || clip.status === 'analyzing' ? (
+        <ActivityIndicator color={st.color} />
+      ) : onRemove ? (
+        <Pressable
+          onPress={onRemove}
+          hitSlop={10}
+          accessibilityLabel={`Remove ${title}`}
+          style={({ pressed }) => ({ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.cardHi : C.surface, borderWidth: 1, borderColor: C.border })}
+        >
+          <Ionicons name="close" size={16} color={C.dim} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 function JobCard({ job, onRetry }: { job: Job; onRetry: () => void }) {

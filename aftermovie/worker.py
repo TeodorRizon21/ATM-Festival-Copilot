@@ -1,5 +1,6 @@
 """Render laptop service for the live aftermovie. Polls Supabase every 2 s:
 - a new clip in `clips` (status 'uploaded'): download it, contact sheet + signal analysis (no AI) -> status 'ready'.
+- after a finished aftermovie, the clips it used are deleted (storage, rows, local copies); only the video stays.
 - a queued `aftermovie_jobs` row (someone pressed "Make our aftermovie"): Claude tags the squad's clips (only now: AI runs
   on a button press), the director picks the moments (15 s template for small pools), render, upload to the
   `aftermovies` bucket + row, and progress lines along the way so the app can show them.
@@ -23,7 +24,7 @@ import sheets
 import tag
 from datetime import datetime, timezone
 
-from common import FFPROBE, HERE, OUT, probe
+from common import FFMPEG, FFPROBE, HERE, OUT, probe, to_sdr
 
 LIVE = OUT / "live"
 POLL_S = 2.0
@@ -59,6 +60,20 @@ def download(bucket: str, path: str, dst: Path):
             f.write(chunk)
 
 
+def remove(bucket: str, paths: list[str]):
+    """Deletes storage objects; never raises (cleanup must not fail a finished aftermovie)."""
+    paths = [p for p in paths if p]
+    if not paths:
+        return
+    try:
+        req = urllib.request.Request(f"{URL}/storage/v1/object/{bucket}", method="DELETE", data=json.dumps({"prefixes": paths}).encode(),
+                                     headers={**HEADERS, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60, context=tag.SSL) as r:
+            r.read()
+    except Exception as e:
+        print(f"  cleanup of {len(paths)} {bucket} files failed: {e}")
+
+
 def upload(bucket: str, path: str, src: Path, content_type: str):
     req = urllib.request.Request(f"{URL}/storage/v1/object/{bucket}/{urllib.parse.quote(path)}", method="POST",
                                  data=src.read_bytes(), headers={**HEADERS, "Content-Type": content_type, "x-upsert": "true"})
@@ -90,13 +105,47 @@ def prepare_clip(row: dict) -> dict | None:
         (OUT / "analysis").mkdir(parents=True, exist_ok=True)
         sheets.sheet(dst, 8, OUT / "sheets")
         info = analyze.cached(dst, OUT / "analysis")
-        patch("clips", row["id"], status="ready", duration=round(info["duration"], 2))
+        thumb = thumbnail(dst, row)
+        patch("clips", row["id"], status="ready", duration=round(info["duration"], 2), thumb_path=thumb)
         print(f"  clip {row['id'][:8]} ready ({info['duration']:.1f} s) in {time.time() - t0:.0f} s")
         return info
     except Exception as e:  # a bad file must not stop the worker
         print(f"  clip {row['id'][:8]} failed: {e}")
         patch("clips", row["id"], status="failed")
         return None
+
+
+def thumbnail(clip: Path, row: dict) -> str | None:
+    """Small 9:16 first-second frame (HDR tone-mapped), next to the clip in the bucket, so the app can tell clips apart."""
+    try:
+        info = probe(clip)
+        jpg = clip.with_name(f"{clip.stem}_thumb.jpg")
+        subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", f"{min(1.0, info['duration'] / 3):.2f}", "-i", str(clip), "-frames:v", "1",
+                        "-vf", f"scale=144:256:force_original_aspect_ratio=increase,crop=144:256,{to_sdr(info)}", "-q:v", "5", str(jpg)],
+                       check=True, capture_output=True)
+        path = f"{row['squad_id']}/{row['id']}_thumb.jpg"
+        upload("clips", path, jpg, "image/jpeg")
+        return path
+    except Exception as e:
+        print(f"  thumbnail for {row['id'][:8]} failed: {e}")
+        return None
+
+
+def cleanup(rows: list[dict]):
+    """After a finished aftermovie: delete the clips it used (storage files, thumbnails, rows) and the laptop's copies.
+    Only the finished video stays, so storage grows with aftermovies, not with every raw clip people upload."""
+    remove("clips", [r["storage_path"] for r in rows] + [r.get("thumb_path") for r in rows])
+    ids = ",".join(r["id"] for r in rows)
+    try:
+        rest("DELETE", f"clips?id=in.({ids})")
+    except Exception as e:
+        print(f"  deleting clip rows failed: {e}")
+    for r in rows:
+        f = local_clip(r)
+        for p in (f, f.with_name(f"{f.stem}_thumb.jpg"), OUT / "sheets" / f"{f.stem}.jpg", OUT / "sheets" / f"{f.stem}.json",
+                  OUT / "analysis" / f"{f.stem}.json", OUT / "tags" / f"{f.stem}.json"):
+            p.unlink(missing_ok=True)
+    print(f"  cleaned up {len(rows)} clips")
 
 
 def pending_clips(squad_id: str | None = None) -> list[dict]:
@@ -160,6 +209,9 @@ def run_job(job: dict):
              "seconds": round(secs, 1), "render_s": round(time.time() - t0)}
     patch("aftermovie_jobs", jid, status="done", step="Ready", aftermovie_id=aid, stats=stats, updated_at=now())
     print(f"  done in {time.time() - t0:.0f} s: {stats}")
+    cleanup(rows)
+    for p in (timeline, video, d / "clips.json"):
+        p.unlink(missing_ok=True)
 
 
 def main():

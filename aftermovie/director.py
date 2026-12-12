@@ -169,6 +169,9 @@ def direct(pool: Pool, template: dict, track: dict, hook_text: str | None = None
         best = max(candidates(pool, s, beat, pos[i], used, max_uses), default=None, key=lambda x: x[0])
         if best is None:  # small pool: allow more shots per clip, closer together, before giving up
             best = max(candidates(pool, s, beat, pos[i], used, max_uses + 2, 0.5), default=None, key=lambda x: x[0])
+        if best is None:  # tiny pool (3 short clips): shots may overlap in the source, but start 0.3 s apart
+            need = s["beats"] * beat
+            best = max(candidates(pool, s, beat, pos[i], used, 99, 0.3 - need), default=None, key=lambda x: x[0])
         if best is None:
             raise NotEnoughFootage(f"Not enough footage to fill slot {s['id']} of {template['name']}")
         score, name, t, sp, why = best
