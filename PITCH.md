@@ -1,6 +1,10 @@
 # Festival Buddy: 3-minute pitch
 
 Slides: https://claude.ai/artifact/BPmTVr1ZPCywxML4QZy3Ym (each slide's speaker notes hold the same words as below).
+
+Offline copies to present or upload, in `pitch/`:
+- `Festival-Buddy-pitch.html`: everything in one file (fonts, logo, clips). Open it in Chrome or Edge. Arrows, space or click to move, F for full screen, N shows the speaker notes. Entrance animations and the demo clips play.
+- `Festival-Buddy-pitch.pptx`: each slide as a picture, the six demo clips embedded, starting by themselves and looping, notes included. No entrance animations in this one.
 About 420 words of speech, which takes about 3:00 at a calm pace. Rehearse with a timer at least twice.
 
 The demo is part of the slides: six slides each play a short silent clip of the real app (made from phone screenshots), looping while you talk over it. No live phone needed, so nothing can break on stage.

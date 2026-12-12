@@ -1,20 +1,23 @@
 // Launch animation, a festival night opening in about 1.8 s:
 // stage lights sweep up from the floor, the pin drops in and bounces, a light ring ripples from where it lands,
-// the sun rises inside the pin, the wordmark slides in, and an equalizer bounces while the data loads.
+// the planet pops into the pin and its ring swings open around it, the wordmark slides in, and an equalizer bounces while the data loads.
 // Then everything pushes towards you and fades. All native-driver animations.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { C, F } from '@/lib/theme';
 import { Wordmark } from '@/components/Brand';
 
 const PIN = 'M100 232 C 62 176 28 138 28 94 A72 72 0 1 1 172 94 C172 138 138 176 100 232 Z';
 const PIN_H = 150;
-const K = PIN_H / 210; // pin viewBox is 144 × 210, starting at (28, 22)
-const SUN_R = 46 * K;
-const SUN_X = (100 - 28) * K;
-const SUN_Y = (92 - 22) * K;
+const K = PIN_H / 210; // the planet pin's viewBox is 216 × 210, starting at (-8, 22): the ring is wider than the pin
+const BOX_W = 216 * K;
+const VB = '-8 22 216 210';
+const PLANET_R = 50 * K;
+const PLANET_X = (100 + 8) * K;
+const PLANET_Y = (92 - 22) * K;
+const RING = { cx: 100, cy: 80, rx: 106, ry: 20, transform: 'rotate(-17 100 80)', fill: 'none', stroke: '#FFFFFF', strokeWidth: 6.5 };
 
 const BEAMS = [
   { color: C.accent, x: 0.12, from: -28, to: 8, ms: 2300 },
@@ -30,7 +33,8 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
   const sweep = useRef(BEAMS.map(() => new Animated.Value(0))).current;
   const drop = useRef(new Animated.Value(0)).current;
   const ripple = useRef(new Animated.Value(0)).current;
-  const sun = useRef(new Animated.Value(0)).current;
+  const planet = useRef(new Animated.Value(0)).current;
+  const orbit = useRef(new Animated.Value(0)).current;
   const wipe = useRef(new Animated.Value(0)).current;
   const tag = useRef(new Animated.Value(0)).current;
   const eq = useRef(BARS.map(() => new Animated.Value(0))).current;
@@ -66,7 +70,8 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
     const land = setTimeout(() => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       Animated.timing(ripple, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      Animated.timing(sun, { toValue: 1, duration: 650, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+      Animated.timing(planet, { toValue: 1, duration: 500, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true }).start();
+      Animated.timing(orbit, { toValue: 1, duration: 700, delay: 150, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }).start();
     }, 650);
     const words = setTimeout(() => {
       Animated.timing(wipe, { toValue: 1, duration: 520, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
@@ -74,7 +79,7 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
     }, 900);
     const t = setTimeout(() => (played.current = true), 1800);
     return () => [land, words, t].forEach(clearTimeout);
-  }, [lights, sweep, drop, ripple, sun, wipe, tag, eq]);
+  }, [lights, sweep, drop, ripple, planet, orbit, wipe, tag, eq]);
 
   useEffect(() => {
     if (!ready) return;
@@ -147,10 +152,10 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
           }}
         />
 
-        {/* the pin: drops from above, squashes on landing, then the sun rises inside it */}
+        {/* the pin: drops from above and squashes on landing; then the planet pops into it and the ring swings open around it */}
         <Animated.View
           style={{
-            width: 144 * K,
+            width: BOX_W,
             height: PIN_H,
             opacity: drop.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }),
             transform: [
@@ -158,22 +163,49 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
               { scaleY: drop.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1.12, 0.9, 1], extrapolate: 'clamp' }) },
             ],
           }}>
-          <Svg width={144 * K} height={PIN_H} viewBox="28 22 144 210">
+          {/* back half of the ring, behind the pin */}
+          <Animated.View style={[StyleSheet.absoluteFill, ringStyle(orbit)]}>
+            <Svg width={BOX_W} height={PIN_H} viewBox={VB}>
+              <Ellipse {...RING} />
+            </Svg>
+          </Animated.View>
+          <Svg width={BOX_W} height={PIN_H} viewBox={VB} style={StyleSheet.absoluteFill}>
             <Path d={PIN} fill={C.accent} />
-            <Circle cx={100} cy={92} r={46} fill="#050505" />
+            <Circle cx={100} cy={92} r={50} fill="#050505" />
           </Svg>
-          <View style={{ position: 'absolute', left: SUN_X - SUN_R, top: SUN_Y - SUN_R, width: SUN_R * 2, height: SUN_R * 2, borderRadius: SUN_R, overflow: 'hidden' }}>
-            <Animated.View style={{ transform: [{ translateY: sun.interpolate({ inputRange: [0, 1], outputRange: [SUN_R * 1.6, 0] }) }] }}>
-              <Svg width={SUN_R * 2} height={SUN_R * 2} viewBox="54 46 92 92">
-                <Circle cx={100} cy={92} r={46} fill={C.gold} />
-                <G fill="#050505">
-                  <Rect x={50} y={98} width={100} height={7} />
-                  <Rect x={50} y={113} width={100} height={7} />
-                  <Rect x={50} y={127} width={100} height={16} />
-                </G>
-              </Svg>
-            </Animated.View>
-          </View>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              left: PLANET_X - PLANET_R,
+              top: PLANET_Y - PLANET_R,
+              width: PLANET_R * 2,
+              height: PLANET_R * 2,
+              opacity: planet.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+              transform: [{ scale: planet.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }],
+            }}>
+            <Svg width={PLANET_R * 2} height={PLANET_R * 2} viewBox="50 42 100 100">
+              <Defs>
+                <ClipPath id="splashPlanet">
+                  <Circle cx={100} cy={92} r={50} />
+                </ClipPath>
+              </Defs>
+              <Circle cx={100} cy={92} r={50} fill="#E0A632" />
+              <Circle cx={85} cy={92} r={50} fill={C.gold} clipPath="url(#splashPlanet)" />
+            </Svg>
+          </Animated.View>
+          {/* front half of the ring, over the planet */}
+          <Animated.View style={[StyleSheet.absoluteFill, ringStyle(orbit)]}>
+            <Svg width={BOX_W} height={PIN_H} viewBox={VB}>
+              <Defs>
+                <ClipPath id="splashFront">
+                  <Rect x={-20} y={80} width={240} height={60} transform="rotate(-17 100 80)" />
+                </ClipPath>
+              </Defs>
+              <G clipPath="url(#splashFront)">
+                <Ellipse {...RING} />
+              </G>
+            </Svg>
+          </Animated.View>
         </Animated.View>
 
         {/* wordmark: slides in from the left through a window, so it appears letter by letter */}
@@ -207,6 +239,14 @@ export function AnimatedSplash({ ready, onDone, error }: { ready: boolean; onDon
       </Animated.View>
     </Animated.View>
   );
+}
+
+// The ring opens sideways from the pin's centre line (its centre is the box's centre in x).
+function ringStyle(orbit: Animated.Value) {
+  return {
+    opacity: orbit.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }),
+    transform: [{ scaleX: orbit.interpolate({ inputRange: [0, 1], outputRange: [0.05, 1] }) }],
+  };
 }
 
 const styles = StyleSheet.create({
