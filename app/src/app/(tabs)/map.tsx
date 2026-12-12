@@ -11,7 +11,12 @@ import { useFestival } from '@/store/festival';
 import { useLocation } from '@/store/location';
 import { useGpsStatus } from '@/components/LiveLocation';
 import { QueueSourceBadge } from '@/components/QueueSourceBadge';
-import { useNow } from '@/lib/hooks';
+import { useNow, useSquad } from '@/lib/hooks';
+import { BrandPins } from '@/components/brands/BrandPins';
+import { DropCard } from '@/components/brands/DropCard';
+import { CheckInSheet } from '@/components/brands/CheckInSheet';
+import { useDrops } from '@/components/brands/useDrops';
+import type { Drop } from '@/lib/brands';
 import { bestStop } from '@/lib/planner';
 import { computeStatus, level, walkMin } from '@/lib/crowd';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +30,11 @@ export default function LiveScreen() {
   const { pois, status, locations, meId } = useFestival();
   const now = useNow();
   const [sel, setSel] = useState<Poi | null>(null);
+  const { drops } = useDrops();
+  const squad = useSquad();
+  const [booth, setBooth] = useState<string | null>(null);
+  const [checkIn, setCheckIn] = useState<Drop | null>(null);
+  const boothDrop = drops.find((d) => d.activation.id === booth);
   // opened from a chat meet-up pin: select that spot
   const { poi: poiParam } = useLocalSearchParams<{ poi?: string }>();
   useEffect(() => {
@@ -41,11 +51,19 @@ export default function LiveScreen() {
         <Shard color={C.ai} size={90} style={{ top: -20, right: -20 }} />
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
-        <ZoomMap me={me} selected={sel} onPoi={(p) => { Haptics.selectionAsync(); setSel(p); }} />
+        <ZoomMap
+          me={me}
+          selected={sel}
+          onPoi={(p) => { Haptics.selectionAsync(); setBooth(null); setSel(p); }}
+          drops={drops}
+          booth={booth}
+          onBooth={(d) => { Haptics.selectionAsync(); setSel(null); setBooth(d.activation.id); }}
+        />
 
         <GpsLine selected={sel} />
 
         {sel && <PoiCard poi={sel} from={me} />}
+        {boothDrop && <DropCard drop={boothDrop} squad={squad} onCheckIn={setCheckIn} />}
 
         <Label style={{ marginTop: S.sm }}>Best right now · queue + walk</Label>
         {best.map(({ type, poi }) => {
@@ -69,6 +87,7 @@ export default function LiveScreen() {
           );
         })}
       </ScrollView>
+      <CheckInSheet drop={checkIn} onClose={() => setCheckIn(null)} />
     </SafeAreaView>
   );
 }
@@ -136,8 +155,9 @@ function PoiCard({ poi, from }: { poi: Poi; from: { x: number; y: number } }) {
   );
 }
 
-const FILTERS: { key: string; label: string; types?: Poi['type'][] }[] = [
-  { key: 'all', label: 'All' },
+const FILTERS: { key: string; label: string; types?: Poi['type'][]; brands?: boolean }[] = [
+  { key: 'all', label: 'All', brands: true },
+  { key: 'brand', label: '✦ Brands', types: ['meet'], brands: true },
   { key: 'bar', label: '🍺 Bars', types: ['bar', 'meet'] },
   { key: 'toilet', label: 'WC', types: ['toilet', 'meet'] },
   { key: 'food', label: '🍔 Food', types: ['food', 'meet'] },
@@ -145,7 +165,21 @@ const FILTERS: { key: string; label: string; types?: Poi['type'][] }[] = [
 const ZOOMS = [1, 1.7, 2.6];
 
 /** Pannable, zoomable map in a fixed frame, with filters, zoom buttons and a legend. */
-function ZoomMap({ me, selected, onPoi }: { me: { x: number; y: number }; selected: Poi | null; onPoi: (p: Poi) => void }) {
+function ZoomMap({
+  me,
+  selected,
+  onPoi,
+  drops,
+  booth,
+  onBooth,
+}: {
+  me: { x: number; y: number };
+  selected: Poi | null;
+  onPoi: (p: Poi) => void;
+  drops: Drop[];
+  booth: string | null;
+  onBooth: (d: Drop) => void;
+}) {
   const { width } = useWindowDimensions();
   const frameW = width - S.lg * 2;
   const frameH = Math.min(520, frameW * 1.25);
@@ -176,7 +210,13 @@ function ZoomMap({ me, selected, onPoi }: { me: { x: number; y: number }; select
       <View style={{ height: frameH, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: C.border, backgroundColor: '#0A0C0A' }}>
         <ScrollView ref={h} horizontal nestedScrollEnabled bounces={false} showsHorizontalScrollIndicator={false}>
           <ScrollView ref={v} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={{ width: mapW }}>
-            <FestivalMap width={mapW} onPoi={onPoi} selected={selected?.id} types={FILTERS.find((f) => f.key === filter)?.types} />
+            <FestivalMap
+              width={mapW}
+              onPoi={onPoi}
+              selected={selected?.id}
+              types={FILTERS.find((f) => f.key === filter)?.types}
+              overlay={FILTERS.find((f) => f.key === filter)?.brands && <BrandPins drops={drops} selected={booth} onPress={onBooth} />}
+            />
           </ScrollView>
         </ScrollView>
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>

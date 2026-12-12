@@ -74,7 +74,16 @@ export type Order = {
   created_at: string;
 };
 
-export type Reward = { id: string; sponsor: string; title: string; cost: number; emoji: string };
+export type Reward = {
+  id: string;
+  sponsor: string;
+  title: string;
+  cost: number;
+  emoji: string;
+  /** Brand drops (migration *_brand_drops.sql): the paying brand and the booth where it's picked up. */
+  brand_id?: string | null;
+  activation_id?: string | null;
+};
 
 export type PointsEntry = {
   id: string;
@@ -110,3 +119,59 @@ export type Message = {
 };
 
 export type SquadRead = { user_id: string; squad_id: string; read_at: string };
+
+// ---------- brand drops (migration *_brand_drops.sql) ----------
+export type Brand = { id: string; name: string; tagline: string; color: string; emoji: string; budget_points: number; eur_per_point: number };
+
+export type ActivationKind = 'sampling' | 'game' | 'photo' | 'lounge';
+export type Activation = {
+  id: string;
+  brand_id: string;
+  /** The brand area (zones.kind = 'brand') it stands in; same position and name. */
+  zone_id: string | null;
+  name: string;
+  kind: ActivationKind;
+  blurb: string;
+  x: number;
+  y: number;
+  /** Visitors the booth handles well in 15 minutes. */
+  capacity_15: number;
+  open_from: number;
+  open_to: number;
+};
+
+export type Quest = {
+  id: string;
+  brand_id: string;
+  activation_id: string | null;
+  kind: 'visit' | 'create';
+  title: string;
+  body: string;
+  points: number;
+  squad_bonus: number;
+};
+
+export type BrandEventKind = 'checkin' | 'walkin' | 'squad_bonus' | 'share' | 'redeem' | 'use';
+export type BrandEvent = {
+  id: string;
+  kind: BrandEventKind;
+  brand_id: string | null;
+  activation_id: string | null;
+  quest_id: string | null;
+  user_id: string | null;
+  squad_id: string | null;
+  points: number;
+  boosted: boolean;
+  festival_min: number;
+  created_at: string;
+};
+
+export type Voucher = {
+  id: string;
+  code: string;
+  user_id: string;
+  reward_id: string;
+  status: 'issued' | 'used';
+  created_at: string;
+  used_at: string | null;
+};

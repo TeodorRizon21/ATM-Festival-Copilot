@@ -1,7 +1,7 @@
 // Custom festival site map (not Google Maps). Original, fictional layout: coastline + beach, a lake with an
 // island stage, main-stage arena, woods, camping, two gates. Stages glow, POIs are colored by live queue.
 // Map units ~ metres (1000 x 1400). Landmarks below are decoration only; POIs and stages come from the DB.
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { useFestival } from '@/store/festival';
@@ -47,9 +47,11 @@ type Props = {
   types?: Poi['type'][];
   /** Draw first aid, water, info and other landmarks. */
   landmarks?: boolean;
+  /** Extra SVG in map units, drawn above the POIs and below the squad (e.g. brand booths). */
+  overlay?: ReactNode;
 };
 
-export function FestivalMap({ width, onPoi, selected, types, landmarks = true }: Props) {
+export function FestivalMap({ width, onPoi, selected, types, landmarks = true, overlay }: Props) {
   const { stages, pois, status, sets, locations } = useFestival();
   const squad = useSquad();
   const now = useNow();
@@ -122,6 +124,8 @@ export function FestivalMap({ width, onPoi, selected, types, landmarks = true }:
           </G>
         );
       })}
+
+      {overlay}
 
       {squad.map((u) => {
         const loc = locations[u.id];
