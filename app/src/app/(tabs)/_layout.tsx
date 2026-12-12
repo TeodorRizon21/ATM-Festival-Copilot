@@ -36,8 +36,9 @@ export default function TabsLayout() {
         // a floating liquid-glass pill: content scrolls under it
         tabBarStyle: {
           position: 'absolute',
-          left: 14,
-          right: 14,
+          // well clear of the screen edges, so it reads as a floating pill
+          left: 28,
+          right: 28,
           bottom,
           height: TAB_H,
           paddingTop: 8,
@@ -109,7 +110,7 @@ function TabIcon({ name, color, focused }: { name: IconName; color: string; focu
         style={{
           position: 'absolute',
           top: -5,
-          width: 64,
+          width: 56,
           height: 50,
           borderRadius: 18,
           backgroundColor: '#39FF881F',
