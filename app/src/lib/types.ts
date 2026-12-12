@@ -40,7 +40,21 @@ export type PoiStatus = {
   updated_at: string;
 };
 
-export type User = { id: string; name: string; avatar_color: string; squad_id: string | null };
+export type User = {
+  id: string;
+  name: string;
+  avatar_color: string;
+  squad_id: string | null;
+  username: string | null;
+  bio: string | null;
+  genres: string[];
+  onboarded: boolean;
+  is_demo: boolean;
+};
+
+export type Squad = { id: string; name: string; invite_code: string; created_by: string | null };
+
+export type Friendship = { requester: string; addressee: string; status: 'pending' | 'accepted'; created_at: string };
 
 export type Priority = 'must' | 'nice';
 export type Pick = { user_id: string; set_id: string; priority: Priority };

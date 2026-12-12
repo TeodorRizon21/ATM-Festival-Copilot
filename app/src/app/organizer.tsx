@@ -1,11 +1,11 @@
 // Organizer dashboard: the live festival on one screen, plus the demo scenario simulator.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { FestivalMap } from '@/components/FestivalMap';
-import { Body, Card, Label, LiveDot, Pill, Title } from '@/components/ui';
+import { Body, Card, Label, LiveDot, Pill, Title , Header } from '@/components/ui';
 import { useFestival } from '@/store/festival';
 import { supabase } from '@/lib/supabase';
 import { level } from '@/lib/crowd';
@@ -17,6 +17,7 @@ import type { OrderStatus } from '@/lib/types';
 const NEXT: Record<OrderStatus, OrderStatus | null> = { placed: 'preparing', preparing: 'ready', ready: 'picked_up', picked_up: null };
 
 export default function OrganizerScreen() {
+  const { width: winW } = useWindowDimensions();
   const { clock, pois, status, orders, points, sets, stages, users } = useFestival();
   const [driving, setDriving] = useState(false); // only the phone that pressed play drives the clock
   const busy = useRef(false);
@@ -57,7 +58,7 @@ export default function OrganizerScreen() {
           <LiveDot color={clock.running ? C.accent : C.dim} />
           <Label style={{ color: clock.running ? C.accent : C.dim }}>Organizer · {clock.running ? 'live' : 'paused'}</Label>
         </View>
-        <Title>Festival control</Title>
+        <Header back title="Festival control" />
 
         {/* clock */}
         <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -117,7 +118,7 @@ export default function OrganizerScreen() {
 
         {/* map */}
         <Label>Crowd map</Label>
-        <FestivalMap />
+        <FestivalMap width={Math.min(winW - 32, 520)} />
 
         {/* queues */}
         <Label>Queues (now → in 15 min)</Label>
