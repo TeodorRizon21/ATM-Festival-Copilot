@@ -9,7 +9,6 @@ Kept up to date during the build (12–13 Dec 2026). Lists the AI tools we used 
 | Plan briefing: the squad's night as a headline, up to 4 timed steps and one line per person (English) | Claude API, `claude-opus-5-5`, structured JSON output, effort `low` | `supabase/functions/plan-explain` |
 | Assistant: answers questions using the live festival state and proposes one action (order, go to, add or remove a set) | Claude API, `claude-opus-5-5`, structured JSON output | `supabase/functions/assistant` |
 | Aftermovie clip tagging: Claude looks at each clip's contact sheet and tags every frame (pyro, crowd, faces, wide, …) with highlight / energy / faces scores; the director blends them into its picks | Claude API, `claude-haiku-5-5` (default; `claude-opus-5-5` only for quality comparisons), vision + structured JSON output, effort `low` | `supabase/functions/tag-clips`, `aftermovie/tag.py`, `aftermovie/director.py` |
-| Aftermovie: scores team clips (vision) and writes captions | Claude API (planned) | `aftermovie/` (planned) |
 
 The group plan itself is **not** AI. It is a deterministic algorithm (`app/src/lib/planner.ts`) that runs on the phone. Claude only explains it and takes requests in natural language.
 
