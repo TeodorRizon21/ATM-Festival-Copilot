@@ -2,13 +2,14 @@
  "file": "sub_clair-no-copyright-music-620331.mp3",
  "bpm": 123.05,
  "duration": 105.408,
- "window_start": 47.856,
- "window_end": 79.087,
+ "window_start": 47.369,
+ "window_end": 78.6,
  "drop_beat": 24,
- "drop_time": 59.582,
- "drop_source": "auto",
- "drop_jump": 0.229,
+ "drop_time": 59.095,
+ "drop_source": "ear",
+ "drop_jump": null,
  "beats": [
+  47.369,
   47.856,
   48.344,
   48.832,
@@ -72,8 +73,7 @@
   77.137,
   77.624,
   78.112,
-  78.6,
-  79.087
+  78.6
  ],
  "all_beats": [
   0.07,

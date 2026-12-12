@@ -2,15 +2,13 @@
  "file": "the_mountain-baile-funk-618206.mp3",
  "bpm": 112.35,
  "duration": 140.774,
- "window_start": 55.426,
- "window_end": 90.349,
+ "window_start": 56.517,
+ "window_end": 91.417,
  "drop_beat": 24,
- "drop_time": 68.499,
- "drop_source": "auto",
- "drop_jump": 0.31,
+ "drop_time": 69.613,
+ "drop_source": "ear",
+ "drop_jump": null,
  "beats": [
-  55.426,
-  55.983,
   56.517,
   57.075,
   57.609,
@@ -73,7 +71,9 @@
   88.7,
   89.258,
   89.792,
-  90.349
+  90.349,
+  90.883,
+  91.417
  ],
  "all_beats": [
   0.604,
