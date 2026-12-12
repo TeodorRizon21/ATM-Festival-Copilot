@@ -16,12 +16,13 @@ import { useNow, useSquad } from '@/lib/hooks';
 import { DropCard } from '@/components/brands/DropCard';
 import { CheckInSheet } from '@/components/brands/CheckInSheet';
 import { useDrops } from '@/components/brands/useDrops';
+import { useBrands } from '@/store/brands';
 import type { Drop } from '@/lib/brands';
 import { bestStop } from '@/lib/planner';
 import { computeStatus, level, walkMin } from '@/lib/crowd';
 import { supabase } from '@/lib/supabase';
 import { fmt } from '@/lib/time';
-import { C, S } from '@/lib/theme';
+import { C, F, S } from '@/lib/theme';
 import type { Poi, Zone } from '@/lib/types';
 
 const TYPE_LABEL: Record<Poi['type'], string> = { bar: 'Bar', toilet: 'Toilets', food: 'Food', meet: 'Meeting point' };
@@ -32,14 +33,28 @@ export default function LiveScreen() {
   const [sel, setSel] = useState<Poi | null>(null);
   const [zone, setZone] = useState<Zone | null>(null);
   // opened from a chat meet-up pin: select that spot
-  const { poi: poiParam } = useLocalSearchParams<{ poi?: string }>();
+  // opened from Rewards ("Show on map"): select that brand booth's area
+  const { poi: poiParam, activation } = useLocalSearchParams<{ poi?: string; activation?: string }>();
+  const zones = useFestival((s) => s.zones);
+  const booths = useBrands((s) => s.activations);
+  const [focus, setFocus] = useState(0);
   useEffect(() => {
     const p = poiParam && pois.find((x) => x.id === poiParam);
     if (p) {
       setSel(p);
       setZone(null);
+      setFocus((f) => f + 1);
     }
   }, [poiParam, pois]);
+  useEffect(() => {
+    const zid = activation && booths.find((a) => a.id === activation)?.zone_id;
+    const z = zid && zones.find((x) => x.id === zid);
+    if (z) {
+      setZone(z);
+      setSel(null);
+      setFocus((f) => f + 1);
+    }
+  }, [activation, booths, zones]);
   const pickPoi = (p: Poi) => {
     Haptics.selectionAsync();
     setSel(p);
@@ -56,6 +71,7 @@ export default function LiveScreen() {
         <Header label={`Live crowd · ${fmt(now)}`} title="Live map" />
 
         <ZoomMap
+          focus={focus}
           me={me}
           selected={sel}
           onPoi={pickPoi}
@@ -230,15 +246,18 @@ function BrandZoneDrop({ drop }: { drop: Drop }) {
   );
 }
 
-const FILTERS: { key: string; label: string; types?: Poi['type'][] }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'bar', label: '🍺 Bars', types: ['bar', 'meet'] },
+const FILTERS: { key: string; label: string; types?: Poi['type'][]; brands?: boolean }[] = [
+  { key: 'all', label: 'All', brands: true },
+  { key: 'bar', label: 'Bars', types: ['bar', 'meet'] },
+  { key: 'food', label: 'Food', types: ['food', 'meet'] },
   { key: 'toilet', label: 'WC', types: ['toilet', 'meet'] },
-  { key: 'food', label: '🍔 Food', types: ['food', 'meet'] },
+  { key: 'brand', label: 'Brands', types: [], brands: true },
 ];
 const ZOOMS = [1, 1.7, 2.6];
 
 type ZoomProps = {
+  /** bumps when something outside asks to centre on the selected spot or area */
+  focus: number;
   me: { x: number; y: number };
   selected: Poi | null;
   onPoi: (p: Poi) => void;
@@ -247,7 +266,7 @@ type ZoomProps = {
 };
 
 /** Pannable, zoomable map in a fixed frame, with a 2D/3D switch, filters, zoom buttons and a legend. */
-function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
+function ZoomMap({ focus, me, selected, onPoi, zone, onZone }: ZoomProps) {
   const { width } = useWindowDimensions();
   const [is3d, setIs3d] = useState(true);
   const frameW = width - S.lg * 2;
@@ -260,7 +279,8 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
   // 3D: the wide picture fills the frame's height and you drag sideways; 2D: fills the width
   const mapW = (is3d ? (frameH * ART_W) / ART_H : frameW) * ZOOMS[zoom];
   const mapH = (mapW * baseH) / baseW;
-  const types = FILTERS.find((f) => f.key === filter)?.types;
+  const active = FILTERS.find((f) => f.key === filter);
+  const types = active?.types;
 
   // keep "me" (or the selected spot) in view when zooming or switching view
   useEffect(() => {
@@ -271,29 +291,33 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
     h.current?.scrollTo({ x: Math.max(0, x), animated: true });
     v.current?.scrollTo({ y: Math.max(0, y), animated: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, is3d]);
+  }, [zoom, is3d, focus]);
 
   return (
     <View style={{ gap: S.sm }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
-        <Pill
-          text={is3d ? '3D view' : '2D view'}
-          color={C.ai}
-          filled
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setIs3d((x) => !x);
-          }}
-        />
-        {FILTERS.map((f) => (
-          <Pill key={f.key} text={f.label} filled={filter === f.key} onPress={() => setFilter(f.key)} />
-        ))}
-      </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {FILTERS.map((f) => {
+          const on = filter === f.key;
+          return (
+            <Pressable
+              key={f.key}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setFilter(f.key);
+              }}
+              style={{ flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? C.accent : C.border, backgroundColor: on ? C.accent : C.card }}>
+              <Text numberOfLines={1} style={{ fontFamily: F.black, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: on ? C.accentInk : C.text }}>
+                {f.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <View style={{ height: frameH, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: C.border, backgroundColor: '#0A0C0A' }}>
         <ScrollView ref={h} horizontal nestedScrollEnabled bounces={false} showsHorizontalScrollIndicator={false}>
           <ScrollView ref={v} nestedScrollEnabled bounces={false} showsVerticalScrollIndicator={false} style={{ width: mapW }}>
             {is3d ? (
-              <FestivalMapArt width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
+              <FestivalMapArt width={mapW} onPoi={onPoi} selected={selected?.id} types={types} brands={active?.brands} onZone={onZone} selectedZone={zone?.id} />
             ) : (
               <FestivalMap width={mapW} onPoi={onPoi} selected={selected?.id} types={types} onZone={onZone} selectedZone={zone?.id} />
             )}
@@ -309,6 +333,15 @@ function ZoomMap({ me, selected, onPoi, zone, onZone }: ZoomProps) {
             </Pressable>
           ))}
         </View>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setIs3d((x) => !x);
+          }}
+          style={({ pressed }) => ({ position: 'absolute', right: 10, bottom: 10, height: 32, paddingHorizontal: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: pressed ? C.cardHi : C.card, borderWidth: 1, borderColor: C.ai })}>
+          <Ionicons name={is3d ? 'map-outline' : 'cube-outline'} size={14} color={C.ai} />
+          <Text style={{ fontFamily: F.black, fontSize: 11, textTransform: 'uppercase', color: C.ai }}>{is3d ? '2D' : '3D'}</Text>
+        </Pressable>
         <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
           <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
         </View>

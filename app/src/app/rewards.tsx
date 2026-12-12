@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 
 import { Avatar, Body, Button, Card, Display, Header, Label, Pill, Shard } from '@/components/ui';
 import { BrandBadge, DropCard } from '@/components/brands/DropCard';
@@ -97,7 +98,8 @@ export default function RewardsScreen() {
         )}
         {myVouchers.map((v: Voucher) => {
           const reward = rewards.find((r) => r.id === v.reward_id);
-          return <VoucherCard key={v.id} voucher={v} reward={reward} booth={boothOf(reward?.activation_id)} />;
+          const booth = boothOf(reward?.activation_id);
+          return <VoucherCard key={v.id} voucher={v} reward={reward} booth={booth} onMap={booth ? () => showOnMap(booth.id) : undefined} />;
         })}
 
         {/* brand drops */}
@@ -111,7 +113,7 @@ export default function RewardsScreen() {
               Check in at brand booths with the code on their screen. Quiet booths pay ×{QUIET_BOOST}, so you skip the crowd and earn more.
             </Body>
             {drops.map((d) => (
-              <DropCard key={d.activation.id} drop={d} squad={squad} onCheckIn={setCheckIn} />
+              <DropCard key={d.activation.id} drop={d} squad={squad} onCheckIn={setCheckIn} onMap={() => showOnMap(d.activation.id)} />
             ))}
           </>
         )}
@@ -144,6 +146,7 @@ export default function RewardsScreen() {
                 <View style={{ height: 6, borderRadius: 3, width: `${pct * 100}%`, backgroundColor: can ? C.gold : '#FFC94D66' }} />
               </View>
               {can ? <Button title="Redeem" color={C.gold} onPress={() => redeem(r)} /> : <Body dim style={{ fontSize: 12 }}>{r.cost - balance} points to go</Body>}
+              {booth && <Pill small text={`Where is ${booth.name}?`} color={C.faint} onPress={() => showOnMap(booth.id)} />}
             </Card>
           );
         })}
@@ -239,4 +242,10 @@ function useCountUp(target: number) {
     return () => clearInterval(id);
   }, [target]);
   return value;
+}
+
+/** Open the Live map centred on a brand booth, with its card open. */
+function showOnMap(activationId: string) {
+  Haptics.selectionAsync();
+  router.push({ pathname: '/map', params: { activation: activationId } });
 }
