@@ -396,7 +396,7 @@ function ZoomMap({ focus, full, onFull, me, selected, onPoi, zone, onZone }: Zoo
           <Label style={{ fontSize: 9 }}>{zoom === 0 ? 'Drag to move · + to zoom' : `${ZOOMS[zoom]}× · drag to move`}</Label>
         </View>
         {is3d && (
-          <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
+          <View style={{ position: 'absolute', left: 10, bottom: 38, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: '#000000AA' }}>
             <Label color={C.ai} style={{ fontSize: 9 }}>Generated with AI</Label>
           </View>
         )}

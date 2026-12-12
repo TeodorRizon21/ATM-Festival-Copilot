@@ -1,5 +1,5 @@
 // 3D festival map: an AI-painted picture of the site (assets/map/festival-3d.jpg) with the live layer drawn
-// on top: queue tags, brand booth tags, now-playing chips, squad pins and tap areas. Only pills, no ground
+// on top: queue tags, brand booth tags, stage names with what's on, squad pins and tap areas. Only pills, no ground
 // circles: they never sat exactly on the painted kiosks. The picture was painted from
 // FestivalMap3D's layer="guide" render; ART_M maps a map point (x, y, z metres up) onto its pixels.
 import { useEffect } from 'react';
@@ -11,7 +11,7 @@ import { useBrands } from '@/store/brands';
 import { useFestival } from '@/store/festival';
 import { useNow } from '@/lib/hooks';
 import { level } from '@/lib/crowd';
-import { setEnd, setStart } from '@/lib/time';
+import { fmt, setEnd, setStart } from '@/lib/time';
 import { C, F } from '@/lib/theme';
 import type { Activation, Brand, Poi, Zone } from '@/lib/types';
 
@@ -80,20 +80,31 @@ export function FestivalMapArt({ width, onPoi, selected, types, onZone, selected
           );
         })}
 
-        {/* now playing: a small chip under each stage that has a set on */}
-        {stages.map((s) => {
-          const set = sets.find((x) => x.stage_id === s.id && setStart(x) <= now && setEnd(x) > now);
-          if (!set) return null;
-          const p = artPt(s.x, s.y, STAGE_ROOF_Z[s.id] ?? 135);
-          const label = set.artist.toUpperCase();
-          const k = u * 0.75; // 18 px tall on screen
-          const w = (30 + label.length * 9.5) * k;
+        {/* every stage is named, with what's on: the live artist, the next one, or done for the night */}
+        {stages.map((st) => {
+          const ofStage = sets.filter((x) => x.stage_id === st.id).sort((x, y) => setStart(x) - setStart(y));
+          const live = ofStage.find((x) => setStart(x) <= now && setEnd(x) > now);
+          const next = live ? null : ofStage.find((x) => setStart(x) > now);
+          const sub = live ? `▶ ${live.artist}` : next ? `Next ${fmt(setStart(next))} · ${next.artist}` : 'Done for tonight';
+          const roof = artPt(st.x, st.y, STAGE_ROOF_Z[st.id] ?? 135);
+          const k = u * 0.75;
+          const title = st.name.toUpperCase();
+          const w = Math.max(30 + title.length * 9.5, 24 + sub.length * 6.4) * k;
+          const h = 40 * k;
+          // keep the label inside the picture (the main stage's roof touches the top edge)
+          const pad = 6 * u;
+          // no room above the roof: hang it over the crowd in front of the stage instead
+          const anchor = roof.y < h + 6 * k + pad ? artPt(st.x, st.y + 75) : roof;
+          const p = { x: Math.min(ART_W - w / 2 - pad, Math.max(w / 2 + pad, anchor.x)), y: anchor.y };
           return (
-            <G key={s.id}>
-              <Rect x={p.x - w / 2} y={p.y - 30 * k} width={w} height={24 * k} rx={12 * k} fill="#050505E6" stroke={s.color} strokeWidth={2 * k} />
-              <Circle cx={p.x - w / 2 + 12 * k} cy={p.y - 18 * k} r={4 * k} fill={s.color} />
-              <SvgText x={p.x + 6 * k} y={p.y - 12.5 * k} fontSize={14 * k} fontFamily={F.display} fill={C.text} textAnchor="middle">
-                {label}
+            <G key={st.id}>
+              <Rect x={p.x - w / 2} y={p.y - h - 6 * k} width={w} height={h} rx={12 * k} fill="#050505E6" stroke={st.color} strokeWidth={2 * k} />
+              <Circle cx={p.x - w / 2 + 12 * k} cy={p.y - h + 9 * k} r={4 * k} fill={live ? st.color : C.faint} />
+              <SvgText x={p.x + 6 * k} y={p.y - h + 15 * k} fontSize={14 * k} fontFamily={F.display} fill={C.text} textAnchor="middle">
+                {title}
+              </SvgText>
+              <SvgText x={p.x} y={p.y - 13 * k} fontSize={10 * k} fontFamily={F.bold} fontWeight="800" fill={live ? st.color : C.dim} textAnchor="middle">
+                {sub}
               </SvgText>
             </G>
           );
